@@ -1,0 +1,5 @@
+supplier_name,title,url,indicative_price,currency,moq,material,dimensions,weight_kg,packaging,location,lead_time_days,shipping_info
+SYNTHETIC Guangzhou Demo Appliances Co,Electric Kettle 1.8L Stainless Steel Cordless,https://demo.invalid/1688/kettle,32,CNY,100,stainless steel,22x16x18 cm,1.1,color box,Yiwu Zhejiang,7,FOB Ningbo
+SYNTHETIC Shenzhen Demo Audio Ltd,TWS Wireless Earbuds Bluetooth 5.3,https://demo.invalid/1688/earbuds,24,CNY,200,ABS,,0.06,retail box,Shenzhen Guangdong,10,EXW
+SYNTHETIC Nantong Demo Sports Goods,TPE Yoga Mat 6mm Non-Slip,https://demo.invalid/1688/yoga,17.5,CNY,50,TPE,183x61 cm,0.9,shrink wrap,Nantong Jiangsu,5,FOB Shanghai
+SYNTHETIC Zhongshan Demo Lighting,LED Strip Light 5m RGB with Remote,https://demo.invalid/1688/led,9.8,CNY,300,,5m,0.25,bag,Zhongshan Guangdong,7,FOB Shenzhen

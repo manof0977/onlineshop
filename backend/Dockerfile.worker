@@ -1,0 +1,17 @@
+# Celery worker image with Playwright + Chromium for permitted JS-rendered pages.
+FROM python:3.11-slim
+
+WORKDIR /app
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt playwright==1.49.1
+
+# Chromium + system deps; runs as non-root with --no-sandbox only inside the container isolation layer.
+RUN playwright install --with-deps chromium && chmod -R o+rx /opt/ms-playwright
+
+COPY . .
+RUN useradd -m appuser && mkdir -p /app/data && chown -R appuser:appuser /app
+USER appuser
+
+CMD ["celery", "-A", "app.workers.celery_app", "worker", "--loglevel=INFO", "--concurrency=2"]

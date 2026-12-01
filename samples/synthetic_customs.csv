@@ -1,0 +1,5 @@
+hs_code,description,duty_pct,vat_pct,excise_pct,effective_date,source_url,verified,notes
+8516.60,SYNTHETIC demo classification - electric kettles,10,13,0,2026-07-01,https://demo.invalid/synthetic-tariff,false,DEMO ONLY - verify with Nepal Customs tariff
+8518.30,SYNTHETIC demo classification - earbuds/headphones,10,13,0,2026-07-01,https://demo.invalid/synthetic-tariff,false,DEMO ONLY - verify with Nepal Customs tariff
+9506.91,SYNTHETIC demo classification - yoga/fitness mats,15,13,0,2026-07-01,https://demo.invalid/synthetic-tariff,false,DEMO ONLY - verify with Nepal Customs tariff
+9405.40,SYNTHETIC demo classification - LED strips,15,13,0,2026-07-01,https://demo.invalid/synthetic-tariff,false,DEMO ONLY - verify with Nepal Customs tariff

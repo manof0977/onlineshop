@@ -1,0 +1,9 @@
+title,url,price_npr,original_price_npr,seller_name,brand,category,rating,review_count,availability,search_keyword,search_position,spec_material,spec_capacity
+SYNTHETIC Electric Kettle 1.8L Stainless Steel,https://demo.invalid/kettle-a,2450,2900,Demo Seller One,DemoBrand,Kitchen appliances,4.5,320,listed,electric kettle,1,stainless steel,1.8L
+SYNTHETIC Electric Kettle 1.8L Stainless Steel,https://demo.invalid/kettle-b,2650,3100,Demo Seller Two,DemoBrand,Kitchen appliances,4.2,110,listed,electric kettle,2,stainless steel,1.8L
+SYNTHETIC Electric Kettle 1.8L Stainless Steel,https://demo.invalid/kettle-c,2300,,Demo Seller Three,DemoBrand,Kitchen appliances,4.0,45,listed,electric kettle,3,,1.8L
+SYNTHETIC Yoga Mat 6mm TPE Non-Slip,https://demo.invalid/yoga-a,1350,1600,Demo Fitness Store,DemoFit,Fitness,4.6,540,listed,yoga mat,1,TPE,6mm
+SYNTHETIC Yoga Mat 6mm TPE Non-Slip,https://demo.invalid/yoga-b,1500,,Demo Sports Hub,DemoFit,Fitness,4.3,210,listed,yoga mat,2,TPE,6mm
+SYNTHETIC Wireless Earbuds TWS Bluetooth 5.3,https://demo.invalid/earbuds-a,1990,2500,Demo Gadget Shop,DemoAudio,Electronics,4.1,890,listed,wireless earbuds,1,,
+SYNTHETIC Wireless Earbuds TWS Bluetooth 5.3,https://demo.invalid/earbuds-b,2200,,Demo Mobile Zone,DemoAudio,Electronics,3.9,310,listed,wireless earbuds,2,,
+SYNTHETIC LED Strip Light 5m RGB Remote,https://demo.invalid/led-a,850,1100,Demo Lighting,DemoGlow,Lighting,4.4,150,listed,led strip light,1,,5m

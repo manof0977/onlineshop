@@ -1,0 +1,3 @@
+base,quote,rate,rate_date,source_url,verified
+CNY,NPR,18.6,2026-11-28,https://demo.invalid/synthetic-fx,false
+USD,NPR,134.2,2026-11-28,https://demo.invalid/synthetic-fx,false
