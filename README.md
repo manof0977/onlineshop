@@ -1,3 +1,5 @@
+> **Non-coder?** Read [OPEN_ME_FIRST.md](OPEN_ME_FIRST.md) — or just double-click `START_WINDOWS.bat` / `START_MAC.command`. In this Arena chat, click the **Dashboard** live preview and log in.
+
 # Import Intelligence — AI-Powered China → Nepal Product Research Platform
 
 A production-oriented web application that researches product demand in Nepal, discovers matching
