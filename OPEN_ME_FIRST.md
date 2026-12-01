@@ -22,6 +22,18 @@ That's it — nothing to install.
    `http://localhost:3000`. Log in with the same email/password above.
 5. To stop: Windows → `STOP_WINDOWS.bat`; Mac/Linux → close the window.
 
+### If something goes wrong (Windows)
+- The starter window now **stays open** and tells you what is missing or failed.
+- First launch needs internet and can take several minutes — let it finish.
+- If Python or Node.js is missing, it shows the download link; install it, then
+  double-click the starter again.
+- If it still fails, two log files are created next to the starter:
+  `start_log.txt` and `api_log.txt`. Send those files for help.
+- If Windows Firewall asks about Node.js or Python, click **Allow** — the app
+  only talks to itself on your own computer.
+- Make sure you downloaded the ZIP of the branch `arena/25bc7c09-onlineshop`
+  (the default `main` branch does not contain the app yet).
+
 Alternative if you use Docker Desktop: `docker compose up --build -d`, then open
 http://localhost:3000 (details in docs/DEPLOYMENT.md).
 

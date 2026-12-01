@@ -25,6 +25,8 @@ backend/data/*.db
 backend/data/*.db-wal
 backend/data/*.db-shm
 backend/data/*.sqlite*
+start_log.txt
+api_log.txt
 backend/data/uploads/
 backend/data/exports/
 backups/
