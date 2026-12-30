@@ -7,7 +7,12 @@
     "test": "node tools/run_tests.js",
     "demo": "node tools/generate_demo.js",
     "serve": "python3 -m http.server 8080",
-    "smoke": "node tools/smoke_dom.mjs"
+    "smoke": "node tools/smoke_dom.mjs",
+    "build": "node tools/build_standalone.mjs"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "jsdom": "^31.3.0"
+  }
 }

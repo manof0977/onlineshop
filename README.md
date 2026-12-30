@@ -38,11 +38,37 @@ Not a crossover indicator. Not a paid service. No API keys. No cloud backend. Ru
 
 ---
 
-## Run it (Windows 10/11, or anywhere)
+## Download & run on Windows (start.bat)
+
+**Option A — ZIP from GitHub (no Git needed):**
+1. https://github.com/manof0977/onlineshop/archive/refs/heads/arena/e23653a9-onlineshop.zip
+2. Extract the ZIP anywhere (e.g. `C:\BTC-EMA20\`).
+3. Double-click **`start.bat`**.
+
+**Option B — Git:**
+```bat
+git clone https://github.com/manof0977/onlineshop.git
+cd onlineshop
+git checkout arena/e23653a9-onlineshop
+start.bat
+```
+
+**What start.bat does, in order:**
+1. If **Python** (`py` or `python`) exists → serves the app at `http://127.0.0.1:8080` and opens your browser. This is the best mode: datasets and research persist in browser storage (IndexedDB) between sessions. Close the console window to stop.
+2. Else if **Node's npx** exists → same thing via `npx serve`.
+3. Else if **PHP** exists → same thing via `php -S`.
+4. Else → opens **`dist\EMA20-Reclaim-Terminal.html`** (a single self-contained 156 KB file built from the source). Everything works — live Binance data, research, exports — with zero installed software. Close the tab to exit.
+
+**Notes for Windows:**
+- Windows SmartScreen may warn about an unsigned `.bat` — click *More info → Run anyway* (or open `start.bat` in Notepad and run it line by line). The file is 40 lines and does nothing except what is shown above.
+- The app itself is static files — you can also host `dist\EMA20-Reclaim-Terminal.html` anywhere static (GitHub Pages, any web server) and it will still work.
+- Live Binance data is fetched by **your browser** directly from `fapi.binance.com` (public, keyless). If that host is unreachable from your region, every feature except the 30-second price poll still works via CSV import from [data.binance.vision](https://data.binance.vision).
+
+## Run it (developer mode, any OS)
 
 No build step, no runtime dependencies. ES modules + IndexedDB need an HTTP origin (they don't work from `file://`), so serve the folder statically:
 
-**Option A — Python (already on most machines):**
+**Option A — Python:**
 ```bat
 python -m http.server 8080
 ```
@@ -50,7 +76,7 @@ python -m http.server 8080
 ```bat
 npx serve . -l 8080
 ```
-Then open **http://localhost:8080**.
+Then open **http://localhost:8080**. To rebuild the standalone single-file build after source edits: `npm install && npm run build` (dev dependencies only: esbuild + jsdom).
 
 ### Getting data
 

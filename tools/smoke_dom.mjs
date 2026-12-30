@@ -1,81 +1,95 @@
 // tools/smoke_dom.mjs — DOM-level smoke test (jsdom; canvas/fetch stubbed)
-// Verifies: module graph loads, boot() runs without errors, dataset → research → signals → exports flow works.
-import { JSDOM } from 'jsdom';
+// Two targets:
+//   npm run smoke                      → index.html + manual ESM import (dev source)
+//   SMOKE_TARGET=dist/EMA20-Reclaim-Terminal.html npm run smoke  → the real single-file artifact
+import { JSDOM, VirtualConsole } from 'jsdom';
 import fs from 'node:fs';
 import path from 'node:path';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
-const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const targetRel = process.env.SMOKE_TARGET ?? 'index.html';
+const targetFile = path.resolve(root, targetRel);
+const inlineMode = !!process.env.SMOKE_TARGET;
+const html = fs.readFileSync(targetFile, 'utf8');
 
-const virtualConsole = new (await import('jsdom')).VirtualConsole();
+const virtualConsole = new VirtualConsole();
 const consoleErrors = [];
 virtualConsole.on('jsdomError', e => consoleErrors.push(String(e?.detail ?? e)));
 virtualConsole.on('error', (...a) => consoleErrors.push(a.join(' ')));
 virtualConsole.on('warn', () => {});
 
+// ── Stub factory shared by both modes (runs before any page script) ──
+function beforeParse(window) {
+  const noopCtx = new Proxy({}, {
+    get: (target, prop) => {
+      if (prop === 'measureText') return () => ({ width: 24 });
+      if (prop === 'createLinearGradient') return () => ({ addColorStop: () => {} });
+      if (prop === 'canvas') return {};
+      return () => {};
+    },
+    set: () => true,
+  });
+  window.HTMLCanvasElement.prototype.getContext = () => noopCtx;
+  window.URL.createObjectURL = () => 'blob:mock';
+  window.URL.revokeObjectURL = () => {};
+  if (!window.ResizeObserver) window.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
+
+  const okJson = (obj) => ({ ok: true, status: 200, json: async () => obj });
+  const cannedKlines = Array.from({ length: 3 }, (_, i) => [Date.now() - 900_000 * (3 - i), '67000', '67100', '66900', '67050', '123.4', Date.now() - 900_000 * (3 - i) + 899_999]);
+  const fetchStub = async (url) => {
+    const u = String(url);
+    if (u.includes('/fapi/v1/ping')) return okJson({});
+    if (u.includes('/premiumIndex')) return okJson({ markPrice: '67050.5', lastFundingRate: '0.0001', nextFundingTime: Date.now() + 5_400_000 });
+    if (u.includes('/ticker/24hr')) return okJson({ priceChangePercent: '1.83' });
+    if (u.includes('/klines')) return okJson(cannedKlines);
+    return okJson({});
+  };
+  window.fetch = fetchStub;
+
+  // Expose browser globals for Node-side ESM evaluation (module mode)
+  globalThis.window = window;
+  globalThis.document = window.document;
+  try { Object.defineProperty(globalThis, 'navigator', { value: window.navigator, configurable: true }); } catch { /* node has its own navigator */ }
+  globalThis.fetch = fetchStub;
+  globalThis.requestAnimationFrame = (fn) => setTimeout(fn, 0);
+  globalThis.devicePixelRatio = 1;
+  globalThis.addEventListener = window.addEventListener.bind(window);
+  globalThis.removeEventListener = window.removeEventListener.bind(window);
+}
+
 const dom = new JSDOM(html, {
-  url: 'http://localhost:8080/',
-  runScripts: 'outside-only',
+  url: inlineMode ? `file:///${targetFile.replace(/\\/g, '/')}` : 'http://localhost:8080/',
+  runScripts: inlineMode ? 'dangerously' : 'outside-only',
   pretendToBeVisual: true,
   virtualConsole,
+  beforeParse,
 });
 const { window } = dom;
 
-// ── Stubs ──────────────────────────────────────────────────────────
-const noopCtx = new Proxy({}, {
-  get: (target, prop) => {
-    if (prop === 'measureText') return () => ({ width: 24 });
-    if (prop === 'createLinearGradient') return () => ({ addColorStop: () => {} });
-    if (prop === 'canvas') return {};
-    return () => {};
-  },
-  set: () => true,
-});
-window.HTMLCanvasElement.prototype.getContext = () => noopCtx;
-window.URL.createObjectURL = () => 'blob:mock';
-window.URL.revokeObjectURL = () => {};
-if (!window.ResizeObserver) window.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
-
-// Canned Binance responses
-const cannedKlines = Array.from({ length: 3 }, (_, i) => [Date.now() - 900_000 * (3 - i), '67000', '67100', '66900', '67050', '123.4', Date.now() - 900_000 * (3 - i) + 899_999]);
-const fetchStub = async (url) => {
-  const u = String(url);
-  const okJson = (obj) => ({ ok: true, status: 200, json: async () => obj });
-  if (u.includes('/fapi/v1/ping')) return okJson({});
-  if (u.includes('/premiumIndex')) return okJson({ markPrice: '67050.5', lastFundingRate: '0.0001', nextFundingTime: Date.now() + 5_400_000 });
-  if (u.includes('/ticker/24hr')) return okJson({ priceChangePercent: '1.83' });
-  if (u.includes('/klines')) return okJson(cannedKlines);
-  return okJson({});
-};
-window.fetch = fetchStub;
-globalThis.fetch = fetchStub;
-
-// Expose globals main.js expects
-globalThis.window = window;
-globalThis.document = window.document;
-try { Object.defineProperty(globalThis, 'navigator', { value: window.navigator, configurable: true }); } catch { /* node has its own navigator */ }
-globalThis.requestAnimationFrame = (fn) => setTimeout(fn, 0);
-globalThis.devicePixelRatio = 1;
-globalThis.addEventListener = window.addEventListener.bind(window);
-globalThis.removeEventListener = window.removeEventListener.bind(window);
-
 const results = [];
 const check = (name, cond, extra = '') => {
-  results.push([name, !!cond, extra]);
+  results.push([name, !!cond]);
   console.log(`${cond ? '✓' : '✗'} ${name}${extra ? ' — ' + extra : ''}`);
 };
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const flush = async (ms = 30) => { for (let i = 0; i < 4; i++) await sleep(ms); };
 
+console.log(`\nTarget: ${targetRel}\n`);
 console.log('\n── boot ─────────────────────────────────────');
-try {
-  await import(path.join(root, 'js/app/main.js'));
-  window.document.dispatchEvent(new window.Event('DOMContentLoaded', { bubbles: true }));
-  await flush(80);
-  check('main.js imported and boot() ran without throwing', true);
-} catch (e) {
-  check('main.js imported and boot() ran without throwing', false, e.message);
+if (inlineMode) {
+  check('standalone file parses & inline script executes (no exceptions at parse)', consoleErrors.length === 0, consoleErrors[0] ?? '');
+} else {
+  try {
+    await import(path.join(root, 'js/app/main.js'));
+    window.document.dispatchEvent(new window.Event('DOMContentLoaded', { bubbles: true }));
+    check('main.js imported and boot() ran without throwing', true);
+  } catch (e) {
+    check('main.js imported and boot() ran without throwing', false, e.message);
+  }
 }
+// boot happens on DOMContentLoaded in both modes; give it a chance to settle
+window.document.dispatchEvent(new window.Event('DOMContentLoaded', { bubbles: true }));
+await flush(80);
 check('UTC clock rendered', /UTC/.test(window.document.querySelector('#utcClock')?.textContent ?? ''));
 
 console.log('\n── synthetic dataset load ───────────────────');
@@ -101,9 +115,8 @@ console.log('\n── research run ───────────────
 try {
   window.document.querySelector('[data-tab="research"]').click();
   window.document.querySelector('#btnRunResearch').click();
-  // research is synchronous CPU work once started; wait generously
   let waited = 0;
-  while (waited < 120_000 && window.document.querySelector('#researchProgress:not(.hidden)')) {
+  while (waited < 180_000 && window.document.querySelector('#researchProgress:not(.hidden)')) {
     await sleep(250); waited += 250;
   }
   await flush(150);

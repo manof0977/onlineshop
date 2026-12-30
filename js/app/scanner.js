@@ -130,7 +130,7 @@ export async function pollOnce() {
           };
           s.liveSignals.unshift(entry);
           s.activeTrade = entry;
-          await saveLiveSignals(s.liveSignals.map(slimForSave));
+          try { await saveLiveSignals(s.liveSignals.map(slimForSave)); } catch (e) { console.warn('live-signal cache unavailable', e); }
           log(`<b>RECLAIM CONFIRMED</b> on ${entry.iso} — entry ≈ next open, stop = signal low ${candles[i].l}`);
         } else {
           signalRecord = { index: i, time: candles[i].t };
