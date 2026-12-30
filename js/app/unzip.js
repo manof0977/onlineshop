@@ -54,6 +54,11 @@ export async function unzipEntryText(buffer, entry) {
 // Read every *.csv entry from a ZIP File/Blob. Returns [{name, text}].
 export async function readZipCsvs(file) {
   const buffer = await file.arrayBuffer();
+  return readZipArrayBuffer(buffer);
+}
+
+// Same, but from a raw ArrayBuffer (used by the in-app archive downloader).
+export async function readZipArrayBuffer(buffer) {
   const entries = unzipListEntries(buffer);
   const out = [];
   for (const e of entries) {

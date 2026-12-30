@@ -108,7 +108,8 @@
           <div class="ds-row"><span>Validation</span><b id="dsValidation" class="ok-text">—</b></div>
         </div>
         <div class="btn-col">
-          <button id="btnFetchBinance" class="btn btn-primary">⬇ Fetch full history from Binance</button>
+          <button id="btnFetchBinance" class="btn btn-primary">⬇ Fetch full history from Binance API</button>
+          <button id="btnFetchVision" class="btn btn-ghost">⬇ Download full history from Binance archive <span class="muted">(one-click · usually works when the API is geo-blocked)</span></button>
           <button id="btnImportCsv" class="btn btn-ghost">⬆ Import Binance data — ZIPs / CSVs / JSON… <span class="muted">(multi-select OK)</span></button>
           <button id="btnLoadSynthetic" class="btn btn-ghost">Load synthetic demo data <span class="muted">(seeded, not real prices)</span></button>
           <div class="btn-split">
@@ -117,7 +118,7 @@
           </div>
         </div>
         <div id="fetchProgress" class="progress hidden"><div id="fetchProgressBar" class="progress-bar"></div><div id="fetchProgressText" class="progress-text">Starting…</div></div>
-        <p class="micro muted" id="dsHint"><b>Geo-blocked by Binance?</b> Grab the monthly bulk archives instead — <a href="https://data.binance.vision/?prefix=data/futures/um/monthly/klines/BTCUSDT/15m/" target="_blank" rel="noreferrer" style="color:var(--blue)">data.binance.vision → BTCUSDT 15m monthly</a> — download all <code>.zip</code> files, then click Import and select them all at once. They merge automatically (sorted, deduped) in your browser.</p>
+        <p class="micro muted" id="dsHint"><b>Geo-blocked by the API?</b> Prefer the one-click archive button above. If your network blocks that too, grab the monthly files manually from <a href="https://data.binance.vision/?prefix=data/futures/um/monthly/klines/BTCUSDT/15m/" target="_blank" rel="noreferrer" style="color:var(--blue)">data.binance.vision → BTCUSDT 15m</a> and Import them (multi-select). <a href="https://github.com/manof0977/onlineshop/archive/refs/heads/arena/e23653a9-onlineshop.zip" target="_blank" rel="noreferrer" style="color:var(--blue)">⬇ Download this whole app (ZIP)</a></p>
       </div>
     </div>
   </div>
@@ -409,7 +410,8 @@
     <div class="method-block"><h2>5 · Data, caching, reproducibility</h2>
       <ul>
         <li><b>Source</b>: Binance USDⓈ-M perpetual BTCUSDT 15m klines via the public REST API (client-side, keyless). Full history since Sep 2019 ≈ 250,000 candles.</li>
-        <li><b>Bulk ZIP path (works around geo-blocks)</b>: download the monthly <code>BTCUSDT-15m-YYYY-MM.zip</code> archives from <a href="https://data.binance.vision/?prefix=data/futures/um/monthly/klines/BTCUSDT/15m/" target="_blank" rel="noreferrer">data.binance.vision</a> — no account, no key — then Import and select <b>all</b> of them at once. The app unzips them in your browser (no server, no manual extraction), concatenates, sorts and dedupes automatically. Individual .csv and .json exports are also accepted, multi-select too.</li>
+        <li><b>In-app archive download</b>: the "Download full history from Binance archive" button fetches all monthly <code>BTCUSDT-15m-YYYY-MM.zip</code> files from data.binance.vision directly in your browser, unzips, merges, sorts and dedupes them — the working path when the fapi REST API returns HTTP 451 (geo-block).</li>
+        <li><b>Bulk ZIP path (manual fallback)</b>: download the monthly archives from <a href="https://data.binance.vision/?prefix=data/futures/um/monthly/klines/BTCUSDT/15m/" target="_blank" rel="noreferrer">data.binance.vision</a> yourself — no account, no key — then Import and select <b>all</b> of them at once. Individual .csv and .json exports are also accepted, multi-select too.</li>
         <li><b>Why the API button can fail</b>: Binance returns HTTP 451 for restricted regions. The bulk archive at data.binance.vision generally remains reachable from the same connection.</li>
         <li><b>Caching</b>: datasets and analysis summaries persist in your browser (IndexedDB) and can be resumed or cleared at any time. Nothing is uploaded anywhere.</li>
         <li><b>Determinism</b>: the engine is pure functions over the candle series. The same dataset always produces byte-identical signal records — verified by automated tests (<code>npm test</code>), including a two-run equality check.</li>

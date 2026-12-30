@@ -5,7 +5,7 @@ import {
 import { validateCandles, parseCsv, parseJsonCandles } from '../engine/data.js';
 import { generateSynthetic } from '../engine/synthetic.js';
 import { findSignals } from '../engine/signals.js';
-import { fetchFullHistory, fetchPremiumIndex, ping } from './binance.js';
+import { fetchFullHistory, fetchPremiumIndex, ping, fetchVisionArchive } from './binance.js';
 import { readZipCsvs } from './unzip.js';
 import { getSignalRecords, invalidateRecords } from './records.js';
 import { getFrame, invalidateFrame, startScanning, stopScanning, pollOnce, refreshPriceOnly } from './scanner.js';
@@ -86,11 +86,47 @@ async function pingBinance() {
 // ════════════════════════ DATASET MANAGEMENT ════════════════════════
 function wireDatasetControls() {
   $('#btnFetchBinance').addEventListener('click', fetchBinanceHistory);
+  $('#btnFetchVision').addEventListener('click', fetchVisionHistory);
   $('#btnImportCsv').addEventListener('click', () => $('#fileCsv').click());
   $('#fileCsv').addEventListener('change', (e) => importFiles(e.target.files));
   $('#btnLoadSynthetic').addEventListener('click', loadSynthetic);
   $('#btnResumeCache').addEventListener('click', resumeCache);
   $('#btnClearCache').addEventListener('click', async () => { await clearCachedData(); toast('Saved dataset and cached analysis cleared.', 'ok'); });
+}
+
+async function fetchVisionHistory() {
+  const btn = $('#btnFetchVision');
+  const prog = $('#fetchProgress'), bar = $('#fetchProgressBar'), txt = $('#fetchProgressText');
+  btn.disabled = true;
+  prog.classList.remove('hidden');
+  setBar(0.01, 'Contacting data.binance.vision — downloading monthly archives…');
+  try {
+    const { candles, errors, okMonths, skippedMonths, attemptedMonths } = await fetchVisionArchive({
+      onProgress: ({ done, total, month, phase }) => {
+        const frac = total ? done / total : 0;
+        setBar(Math.min(0.97, frac), phase === 'fetching'
+          ? `Downloading month ${month} (${Math.min(done + 1, total)}/${total})…`
+          : `Month ${month} done (${done}/${total})…`);
+      },
+    });
+    if (errors.length) console.warn('[archive] failed months:', errors);
+    setBar(0.98, `Validating and merging ${candles.length.toLocaleString()} candles from ${okMonths} month(s)…`);
+    await finishLoad(candles, 'binance-csv');
+    setBar(1, `Archive import complete — ${candles.length.toLocaleString()} candles from ${okMonths}/${attemptedMonths} months` +
+      (skippedMonths ? ` (${skippedMonths} pre-listing skipped)` : '') +
+      (errors.length ? ` · ${errors.length} month(s) failed (see console)` : ''));
+    setTimeout(() => prog.classList.add('hidden'), 4000);
+    if (errors.length) {
+      toast(`Downloaded history, but ${errors.length} month(s) failed (HTTP/CORS). The rest is usable — re-run, or import just the missing months manually.`, 'error');
+    } else {
+      toast(`Full history downloaded from the Binance archive: ${candles.length.toLocaleString()} candles.`, 'ok');
+    }
+  } catch (e) {
+    if (e?.name === 'AbortError') { prog.classList.add('hidden'); btn.disabled = false; return; }
+    console.error(e);
+    prog.classList.add('hidden');
+    toast(e.message, 'error');
+  } finally { btn.disabled = false; }
 }
 
 async function fetchBinanceHistory() {

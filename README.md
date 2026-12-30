@@ -80,7 +80,8 @@ Then open **http://localhost:8080**. To rebuild the standalone single-file build
 
 ### Getting data
 
-1. **One click**: *Fetch full history from Binance* (Market tab) — pages `fapi.binance.com/fapi/v1/klines` (public, keyless, CORS-enabled). ~250k candles since Sep 2019, a few minutes, with a progress bar. If Binance is geo-blocked for you, use option 2 — everything still works.
+1. **One click (API)**: *Fetch full history from Binance API* — pages `fapi.binance.com/fapi/v1/klines` (public, keyless, CORS-enabled). ~250k candles since Sep 2019, a few minutes, with a progress bar.
+   **Geo-blocked? Use the archive button instead**: *Download full history from Binance archive* (same tab) fetches the monthly ZIPs from `data.binance.vision` — Binance's public archive host, a different service than the API — and imports them automatically. This is the recommended route when the API returns HTTP 451.
 2. **Bulk ZIPs (works when the API is geo-blocked)**: grab the monthly `BTCUSDT-15m-YYYY-MM.zip` archives from [data.binance.vision → BTCUSDT 15m](https://data.binance.vision/?prefix=data/futures/um/monthly/klines/BTCUSDT/15m/), then *Import → select all the .zip files at once*. The app unzips them in your browser (no account, no key, no manual extraction), concatenates, sorts and dedupes automatically. Individual `.csv`/`.json` files also work, multi-select included.
 3. **Synthetic demo**: seeded random-walk dataset with regime switching, clearly labeled synthetic everywhere — for evaluating the UI/research workflow without downloading history. Never real prices.
 

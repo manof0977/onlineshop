@@ -9,6 +9,7 @@ import { scoreSignal } from '../js/engine/scoring.js';
 import { exportSignalsCsv, exportBacktestCsv, exportFeatureComparisonCsv } from '../js/engine/exports.js';
 import { generateSynthetic } from '../js/engine/synthetic.js';
 import { unzipListEntries, unzipEntryText } from '../js/app/unzip.js';
+import { monthlyKlineUrl, listArchiveMonths, fetchVisionArchive } from '../js/app/binance.js';
 
 let passed = 0, failed = 0;
 const failures = [];
@@ -341,6 +342,52 @@ testAsync('unzipListEntries rejects non-ZIP data', async () => {
   let threw = false;
   try { unzipListEntries(new TextEncoder().encode('definitely not a zip file at all......................................').buffer); } catch { threw = true; }
   assert(threw, 'expected an error for non-ZIP input');
+});
+
+console.log('\n── archive downloader (stubbed fetch) ───────');
+function makeStoredZip(name, text) {
+  const enc = new TextEncoder();
+  const nameBytes = enc.encode(name), raw = enc.encode(text);
+  const local = new DataView(new ArrayBuffer(30));
+  local.setUint32(0, 0x04034b50, true); local.setUint16(4, 20, true);
+  local.setUint32(18, raw.length, true); local.setUint32(22, raw.length, true); local.setUint16(26, nameBytes.length, true);
+  const cd = new DataView(new ArrayBuffer(46));
+  cd.setUint32(0, 0x02014b50, true); cd.setUint16(4, 20, true); cd.setUint16(6, 20, true);
+  cd.setUint32(20, raw.length, true); cd.setUint32(24, raw.length, true); cd.setUint16(28, nameBytes.length, true);
+  const cdStart = 30 + nameBytes.length + raw.length;
+  const eocd = new DataView(new ArrayBuffer(22));
+  eocd.setUint32(0, 0x06054b50, true); eocd.setUint16(8, 1, true); eocd.setUint16(10, 1, true);
+  eocd.setUint32(12, 46 + nameBytes.length, true); eocd.setUint32(16, cdStart, true);
+  const out = new Uint8Array(cdStart + 46 + nameBytes.length + 22);
+  let p = 0; const put = (u) => { out.set(u, p); p += u.length; };
+  put(new Uint8Array(local.buffer)); put(nameBytes); put(raw);
+  put(new Uint8Array(cd.buffer)); put(nameBytes); put(new Uint8Array(eocd.buffer));
+  return out.buffer;
+}
+const tinyCsv = 'open_time,open,high,low,close,volume,close_time,qv,count,tbv,tbqv,ignore\n1704067200000,100,105,95,102,10,0,0,0,0,0,0\n1704068100000,102,107,101,106,12,0,0,0,0,0,0\n';
+test('monthlyKlineUrl and listArchiveMonths build correct archive paths', () => {
+  assert(monthlyKlineUrl('BTCUSDT', '15m', 2024, 1).endsWith('/data/futures/um/monthly/klines/BTCUSDT/15m/BTCUSDT-15m-2024-01.zip'), 'URL shape');
+  assert(monthlyKlineUrl('BTCUSDT', '15m', 2026, 12).endsWith('2026-12.zip'), 'zero-padded month');
+  const months = listArchiveMonths({ y: 2024, m: 11 });
+  assert(months[0][0] === 2024 && months[0][1] === 11, 'starts at requested month');
+  assert(months[months.length - 1][0] === new Date().getUTCFullYear(), 'ends at current year');
+});
+testAsync('fetchVisionArchive merges OK months, skips 404s, collects errors', async () => {
+  const realFetch = globalThis.fetch;
+  const csvZip = makeStoredZip('BTCUSDT-15m-2024-01.csv', tinyCsv);
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    if (u.includes('2024-01')) return new Response(csvZip.slice(0), { status: 200 });
+    if (u.includes('2023-06')) throw new TypeError('Failed to fetch');
+    return new Response('nf', { status: 404 });
+  };
+  try {
+    const res = await fetchVisionArchive({ delayMs: 0 });
+    assert(res.candles.length >= 2, `expected merged candles from 2024-01 (and any other non-404 months are 404-skipped), got ${res.candles.length}`);
+    assert(res.okMonths === 1, `exactly one month ok, got ${res.okMonths}`);
+    assert(res.errors.length === 1 && res.errors[0].month === '2023-06', 'one error month recorded');
+    assert(res.skippedMonths > 50, 'pre-listing months skipped via 404');
+  } finally { globalThis.fetch = realFetch; }
 });
 
 await Promise.all(asyncTests);

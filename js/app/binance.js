@@ -3,7 +3,10 @@
 // No data leaves the machine except requests to Binance.
 
 const FAPI = 'https://fapi.binance.com';
+const VISION_BASE = 'https://data.binance.vision';
 const VISION_NOTE = 'https://data.binance.vision';
+import { parseCsv } from '../engine/data.js';
+import { readZipArrayBuffer } from './unzip.js';
 
 export const SYMBOL = 'BTCUSDT';
 export const INTERVAL = '15m';
@@ -78,6 +81,59 @@ export async function ping() {
     const r = await fetch(`${FAPI}/fapi/v1/ping`, { method: 'GET' });
     return r.ok;
   } catch { return false; }
+}
+
+// ── In-app bulk download from Binance's public archive ─────────────────────
+// Downloads monthly BTCUSDT 15m kline ZIPs straight into the app (no API key).
+// Uses a different Binance-operated host than the fapi REST API, which is the
+// correct path when the API is geo-blocked. Falls back to clear instructions
+// if the archive host is also unreachable from the user's network.
+
+export function monthlyKlineUrl(symbol, interval, year, month) {
+  const mm = String(month).padStart(2, '0');
+  return `${VISION_BASE}/data/futures/um/monthly/klines/${symbol}/${interval}/${symbol}-${interval}-${year}-${mm}.zip`;
+}
+
+export function listArchiveMonths(sinceUtc = { y: 2019, m: 9 }) {
+  const months = [];
+  const now = new Date();
+  let y = sinceUtc.y, m = sinceUtc.m;
+  while (y < now.getUTCFullYear() || (y === now.getUTCFullYear() && m <= now.getUTCMonth() + 1)) {
+    months.push([y, m]);
+    m += 1; if (m > 12) { m = 1; y += 1; }
+  }
+  return months;
+}
+
+export async function fetchVisionArchive({ symbol = 'BTCUSDT', interval = '15m', onProgress, signal, delayMs = 60 } = {}) {
+  const months = listArchiveMonths();
+  const candles = [];
+  const errors = [];
+  let ok = 0, skipped = 0;
+  for (let i = 0; i < months.length; i++) {
+    if (signal?.aborted) throw new DOMException('Aborted by user', 'AbortError');
+    const [y, m] = months[i];
+    const tag = `${y}-${String(m).padStart(2, '0')}`;
+    onProgress?.({ done: i, total: months.length, month: tag, phase: 'fetching' });
+    try {
+      const res = await fetch(monthlyKlineUrl(symbol, interval, y, m));
+      if (res.status === 404) { skipped++; continue; } // month not published (pre-listing / current)
+      if (!res.ok) { errors.push({ month: tag, error: `HTTP ${res.status}` }); continue; }
+      const buf = await res.arrayBuffer();
+      const csvs = await readZipArrayBuffer(buf);
+      for (const c of csvs) candles.push(...parseCsv(c.text));
+      ok++;
+    } catch (e) {
+      errors.push({ month: tag, error: e?.message || String(e) });
+    }
+    onProgress?.({ done: i + 1, total: months.length, month: tag, phase: 'done' });
+    await sleep(delayMs);
+  }
+  if (candles.length === 0) {
+    const first = errors[0]?.error ?? 'network error';
+    throw new Error(`Binance archive returned no data (${errors.length} month(s) failed, e.g. "${first}"). Your network may block data.binance.vision too — download the ZIPs manually in a browser and use Import instead.`);
+  }
+  return { candles, errors, okMonths: ok, skippedMonths: skipped, attemptedMonths: months.length };
 }
 
 export function binanceVisionHelp() {

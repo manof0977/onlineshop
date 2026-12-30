@@ -36,8 +36,39 @@ function beforeParse(window) {
 
   const okJson = (obj) => ({ ok: true, status: 200, json: async () => obj });
   const cannedKlines = Array.from({ length: 3 }, (_, i) => [Date.now() - 900_000 * (3 - i), '67000', '67100', '66900', '67050', '123.4', Date.now() - 900_000 * (3 - i) + 899_999]);
+  // Minimal STORE (uncompressed) ZIP builder for canned archive responses
+  const makeStoredZip = (name, text) => {
+    const enc = new TextEncoder();
+    const nameBytes = enc.encode(name), raw = enc.encode(text);
+    const local = new DataView(new ArrayBuffer(30));
+    local.setUint32(0, 0x04034b50, true); local.setUint16(4, 20, true);
+    local.setUint32(18, raw.length, true); local.setUint32(22, raw.length, true); local.setUint16(26, nameBytes.length, true);
+    const cd = new DataView(new ArrayBuffer(46));
+    cd.setUint32(0, 0x02014b50, true); cd.setUint16(4, 20, true); cd.setUint16(6, 20, true);
+    cd.setUint32(20, raw.length, true); cd.setUint32(24, raw.length, true); cd.setUint16(28, nameBytes.length, true);
+    const cdStart = 30 + nameBytes.length + raw.length;
+    const eocd = new DataView(new ArrayBuffer(22));
+    eocd.setUint32(0, 0x06054b50, true); eocd.setUint16(8, 1, true); eocd.setUint16(10, 1, true);
+    eocd.setUint32(12, 46 + nameBytes.length, true); eocd.setUint32(16, cdStart, true);
+    const out = new Uint8Array(cdStart + 46 + nameBytes.length + 22);
+    let p = 0; const put = (u) => { out.set(u, p); p += u.length; };
+    put(new Uint8Array(local.buffer)); put(nameBytes); put(raw);
+    put(new Uint8Array(cd.buffer)); put(nameBytes); put(new Uint8Array(eocd.buffer));
+    return out.buffer;
+  };
+  const tinyMonthCsv = (y, m) => {
+    let rows = 'open_time,open,high,low,close,volume\n';
+    for (let i = 0; i < 8; i++) rows += `${Date.UTC(y, m - 1, 1, 0, i * 15)},100,101,99,100.5,10\n`;
+    return rows;
+  };
   const fetchStub = async (url) => {
     const u = String(url);
+    const archiveMatch = u.match(/(\d{4})-(\d{2})\.zip$/);
+    if (u.includes('data.binance.vision') && archiveMatch) {
+      const [, yy, mm] = archiveMatch;
+      const zip = makeStoredZip(`BTCUSDT-15m-${yy}-${mm}.csv`, tinyMonthCsv(+yy, +mm));
+      return new Response(zip, { status: 200 });
+    }
     if (u.includes('/fapi/v1/ping')) return okJson({});
     if (u.includes('/premiumIndex')) return okJson({ markPrice: '67050.5', lastFundingRate: '0.0001', nextFundingTime: Date.now() + 5_400_000 });
     if (u.includes('/ticker/24hr')) return okJson({ priceChangePercent: '1.83' });
@@ -170,6 +201,21 @@ try {
   await flush(200);
   check('chart tab switched', window.document.querySelector('#tab-chart')?.classList.contains('active'));
 } catch (e) { check('chart tab', false, e.message); }
+
+console.log('\n── archive one-click download ───────────────');
+try {
+  window.document.querySelector('[data-tab="market"]').click();
+  const btn = window.document.querySelector('#btnFetchVision');
+  btn.click();
+  let waited = 0;
+  while (waited < 45_000 && window.document.querySelector('#fetchProgress:not(.hidden)')) {
+    await sleep(250); waited += 250;
+  }
+  await flush(150);
+  const count = (window.document.querySelector('#dsCount')?.textContent ?? '0').replace(/\D/g, '');
+  check('archive button downloads + imports months', +count >= 500, `${+count} candles · ${(waited / 1000).toFixed(1)}s`);
+  check('dataset badge reflects archive source', /BINANCE-CSV/.test(window.document.querySelector('#datasetBadge')?.textContent ?? ''));
+} catch (e) { check('archive one-click download', false, e.message); }
 
 console.log('\n── console errors captured ──────────────────');
 const fatal = consoleErrors.filter(e => !/getContext|canvas|Could not parse CSS|not implemented/i.test(e));
