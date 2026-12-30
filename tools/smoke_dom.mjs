@@ -42,7 +42,7 @@ const fetchStub = async (url) => {
   const u = String(url);
   const okJson = (obj) => ({ ok: true, status: 200, json: async () => obj });
   if (u.includes('/fapi/v1/ping')) return okJson({});
-  if (u.includes('/premiumIndex')) return okJson({ markPrice: '67050.5' });
+  if (u.includes('/premiumIndex')) return okJson({ markPrice: '67050.5', lastFundingRate: '0.0001', nextFundingTime: Date.now() + 5_400_000 });
   if (u.includes('/ticker/24hr')) return okJson({ priceChangePercent: '1.83' });
   if (u.includes('/klines')) return okJson(cannedKlines);
   return okJson({});

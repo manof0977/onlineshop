@@ -1,5 +1,5 @@
 // app/research-ui.js — research run/render, backtest tab, exports tab
-import { store, fmtPrice, fmtNum, fmtTime, downloadCsv, downloadJson, saveAnalysisSummary, slimAnalysis, emit } from './store.js';
+import { store, fmtNum, downloadCsv, downloadJson, saveAnalysisSummary, slimAnalysis, emit } from './store.js';
 import { getSignalRecords, invalidateRecords } from './records.js';
 import { researchVariation } from '../engine/research.js';
 import { VARIATION_DEFS } from '../engine/signals.js';

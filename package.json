@@ -6,7 +6,8 @@
   "scripts": {
     "test": "node tools/run_tests.js",
     "demo": "node tools/generate_demo.js",
-    "serve": "python3 -m http.server 8080"
+    "serve": "python3 -m http.server 8080",
+    "smoke": "node tools/smoke_dom.mjs"
   },
   "license": "MIT"
 }

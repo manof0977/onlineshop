@@ -89,6 +89,7 @@
         <div class="stat-card"><div class="stat-label">Regime</div><div id="mRegime" class="stat-value small">—</div><div id="mAdx" class="stat-sub">ADX —</div></div>
         <div class="stat-card"><div class="stat-label">RSI(14)</div><div id="mRsi" class="stat-value">—</div><div id="mAtr" class="stat-sub">ATR — of price</div></div>
         <div class="stat-card"><div class="stat-label">Volume vs 20-avg</div><div id="mVol" class="stat-value">—</div><div id="mMacd" class="stat-sub">MACD hist —</div></div>
+        <div class="stat-card"><div class="stat-label">Funding rate <span style="color:var(--gold)">LIVE</span></div><div id="mFunding" class="stat-value">—</div><div id="mFundingSub" class="stat-sub">8h · annualized —</div></div>
         <div class="stat-card"><div class="stat-label">Last candle</div><div id="mLastCandle" class="stat-value small">—</div><div id="mLastCandleTime" class="stat-sub">—</div></div>
       </div>
       <div class="ema-rail" id="emaRail">
@@ -421,7 +422,7 @@
       <ul>
         <li>Not financial advice, not an execution system, not an order router. The scanner "trades" are hypothetical paper entries at the next candle open.</li>
         <li>Not a prediction of profits. Crypto markets are non-stationary; relationships discovered on 2019–2026 data can decay. Re-run research after every major regime change.</li>
-        <li>Feature discovery tests ~80 variables — even with FDR control, some labelled effects will be false positives. Demand that a rule show up validated <em>and</em> make economic sense before trusting it.</li>
+        <li>Feature discovery tests ~90 variables — even with FDR control, some labelled effects will be false positives. Demand that a rule show up validated <em>and</em> make economic sense before trusting it.</li>
         <li>Funding rates and open interest are not in the base dataset and are marked <em>research extensions</em>; they enter analysis only if you supply them.</li>
         <li>Slippage model is a flat estimate per side; real fills on volatile 15m bars can be worse. Size positions accordingly.</li>
       </ul>

@@ -1,1 +1,100 @@
-# onlineshop
+# EMA20 Reclaim · BTCUSDT 15m Research Terminal
+
+A standalone, professional-grade browser application that finds **bullish EMA20 reclaim setups** on BTCUSDT 15-minute perpetual candles — and, more importantly, **researches which price-action characteristics historically made those setups work or fail** — without inventing a single number.
+
+Not a crossover indicator. Not a paid service. No API keys. No cloud backend. Runs on an ordinary Windows 10/11 machine with 8 GB RAM.
+
+![stack](https://img.shields.io/badge/stack-vanilla%20JS%20%2B%20Canvas-f0b90b) ![deps](https://img.shields.io/badge/runtime%20deps-zero-26a69a) ![tests](https://img.shields.io/badge/tests-28%20unit%20%2B%2019%20DOM%20smoke-26a69a)
+
+---
+
+## What it does
+
+| Stage | Feature | Where |
+|-------|---------|-------|
+| 1 | Data import + Binance public REST retrieval + validation + EMA20/50/200 | Market tab, `js/engine/data.js`, `js/engine/indicators.js` |
+| 2 | Exact reclaim detection, next-candle entry, signal-low stop, 1R–5R outcomes on high/low, ambiguous-bar handling | `js/engine/signals.js` |
+| 3 | Candle anatomy + preceding-sequence + EMA-mechanics + context features (~90) | `js/engine/features.js` |
+| 4 | Feature discovery with 60/20/20 chronological split, Benjamini–Hochberg FDR, walk-forward folds, regime segmentation, in/out-of-sample reporting | `js/engine/research.js` |
+| 5 | Live 15m scanner with a strict state machine (never confirms before candle close) + simulated trade tracking | Scanner tab, `js/app/scanner.js` |
+| 6 | Evidence-based scoring with per-factor explanations + full CSV export suite | Signals tab / Research / Exports / Backtest |
+
+### Exact setup definitions (locked, see Methodology tab)
+
+- **BASE (official)**: completed 15m candle with `open ≤ EMA20 < close`.
+- **V1** opens below, closes above · **V2** opens above, dips below, closes above · **V3** decisive close above (body ≥ 50%, close ≥ 60% of range) · **V4** close above after ≥ 3 consecutive closes below EMA20 — each variation is reported **separately**.
+- **Entry** = next candle open · **Stop** = signal candle low · **Risk** = entry − stop (never the full range) · **Targets** = entry + k·risk for k=1..5, touched on high/low.
+- If one bar brackets both stop and a target → **AMBIGUOUS**, never auto-counted as a win (excluded from headline rates; separately reported as losses).
+- Costs modeled: 0.045% taker fee + 0.020% slippage per side, both sides charged.
+
+### The research protocol
+
+1. Chronological split: first 60% of signals → train (feature selection), next 20% → validation, last 20% → test (untouched).
+2. Every family of tests (variation × outcome) is corrected with Benjamini–Hochberg FDR at q < 0.05.
+3. Minimum bucket sizes enforced; walk-forward stability reported; features whose train advantage evaporates out-of-sample are flagged **overfit** and cannot graduate to STRONG.
+4. Findings are labelled: **STRONG & VALIDATED / PROMISING — NOT VALIDATED / WEAK / UNRELIABLE / FAILURE CHARACTERISTIC**. No rule is claimed profitable unless it survives out-of-sample testing *and* realistic costs.
+5. Everything is segmented by year and by market regime (bull/bear/sideways). Reaching 5R counts toward 1R–4R — reported explicitly.
+6. Identical input ⇒ byte-identical output (verified by `npm test`).
+
+---
+
+## Run it (Windows 10/11, or anywhere)
+
+No build step, no runtime dependencies. ES modules + IndexedDB need an HTTP origin (they don't work from `file://`), so serve the folder statically:
+
+**Option A — Python (already on most machines):**
+```bat
+python -m http.server 8080
+```
+**Option B — Node:**
+```bat
+npx serve . -l 8080
+```
+Then open **http://localhost:8080**.
+
+### Getting data
+
+1. **One click**: *Fetch full history from Binance* (Market tab) — pages `fapi.binance.com/fapi/v1/klines` (public, keyless, CORS-enabled). ~250k candles since Sep 2019, a few minutes, with a progress bar. If Binance is geo-blocked for you, use option 2 — everything still works.
+2. **Bulk CSV**: download monthly BTCUSDT 15m archives from [data.binance.vision](https://data.binance.vision) and *Import CSV* — timestamps (ms/µs) and header rows are auto-detected.
+3. **Synthetic demo**: seeded random-walk dataset with regime switching, clearly labeled synthetic everywhere — for evaluating the UI/research workflow without downloading history. Never real prices.
+
+Datasets and analysis summaries cache in your browser (IndexedDB) and can be resumed or cleared anytime. Nothing is uploaded anywhere except requests to Binance's public API (initiated by your machine).
+
+### Verify the math
+
+```bat
+npm test     # 28 engine unit tests (indicators, signals, outcomes, research determinism, exports)
+npm run smoke # 19 DOM-level checks (jsdom): boot → dataset → research → signals → exports
+npm run serve # same as python -m http.server 8080
+```
+
+---
+
+## Repository layout
+
+```
+index.html              # app shell (8 tabs) — open via a static server
+css/styles.css          # trading-terminal theme
+js/engine/              # pure logic — runs in browser AND Node (no DOM access)
+  data.js               #   candle model, validation, CSV/JSON import, resampling
+  indicators.js         #   SMA/EMA(seed=SMA)/Wilder RSI/ATR/ADX, MACD, Bollinger, Donchian
+  features.js           #   ~90 signal-candle / preceding-sequence / EMA / context features
+  signals.js            #   reclaim detection (BASE + V1–V4), outcome simulator (high/low touches)
+  research.js           #   chronological split, FDR discovery, walk-forward, kNN similar setups
+  scoring.js            #   transparent evidence-based score (50 + Σ validated uplifts × weights)
+  exports.js            #   CSV exporters
+  synthetic.js          #   seeded synthetic demo data (labeled synthetic)
+js/app/                 # browser layer: Binance fetch, IndexedDB cache, chart, tabs, scanner
+tools/                  # Node test runner + jsdom smoke test
+```
+
+## Honest limitations (read, don't skip)
+
+- Live scanner "trades" are **hypothetical** paper entries at the next open. This is not financial advice, not an order router, not a performance promise.
+- Synthetic demo data produces *plausible-looking* but meaningless statistics — it exists to exercise the pipeline.
+- Feature discovery tests ~90 variables; even with FDR control, some survivors will be false positives. Demand economic sense + test-set survival before trusting any rule.
+- Crypto regimes are non-stationary — re-run research after major structural changes.
+- Funding/open-interest are live on the Market tab (funding is free from `premiumIndex`); *historical* funding/OI analysis is a marked extension point, not silently included.
+- Ambiguous same-bar stop/target hits are conservative by construction — switch accounting to "Ambiguous = losses" for the harshest honest estimate.
+
+Independent open-source research software. Not affiliated with Binance. BTCUSDT is a trademark of Binance. Past performance does not guarantee future results; risk of loss is real.

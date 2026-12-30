@@ -341,3 +341,5 @@ button { font-family: inherit; }
   .utc-clock { display: none; }
   .topbar-center { display: none; }
 }
+.state-reject { background: #ff980014; color: #ffb74d; border-color: #ff980055; }
+.down-text { color: var(--down); }

@@ -33,6 +33,8 @@ export async function refreshPriceOnly() {
     const price = +prem.markPrice;
     store.scanner.lastPrice = price;
     store.scanner.priceChangePct = +tick.priceChangePercent;
+    store.scanner.fundingRate = Number.isFinite(+prem.lastFundingRate) ? +prem.lastFundingRate : null;
+    store.scanner.nextFundingTime = +prem.nextFundingTime || null;
     store.scanner.binanceOk = true;
     emit('price');
     return price;
@@ -159,10 +161,17 @@ export async function pollOnce() {
 
     // ── State machine ───────────────────────────────────────────────
     const latestTrade = s.liveSignals[0];
+    const emLast = ind.ema20[i];
+    const failedReclaim = Number.isFinite(emLast) && candles[i].l < emLast && candles[i].c <= emLast && !signalRecord;
+    if (failedReclaim && s.lastRejectLogged !== candles[i].t) {
+      s.lastRejectLogged = candles[i].t;
+      log(`<b>Signal rejected</b> — ${new Date(candles[i].t).toISOString().slice(11, 16)} candle dipped below EMA20 but closed at/below it`);
+    }
     if (signalRecord) setState('CONFIRMED');       // just detected this poll; next poll becomes ACTIVE
     else if (latestTrade?.status === 'ACTIVE' || /^RUNNING/.test(latestTrade?.status ?? '')) setState('ACTIVE');
     else if (latestTrade?.status === 'STOPPED') setState('STOPPED');
     else if (/^TARGET/.test(latestTrade?.status ?? '')) setState('TARGET');
+    else if (failedReclaim) setState('REJECTED');
     else if (liveEval?.lowBelowEma) setState('FORMING');
     else setState('WATCH');
 

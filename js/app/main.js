@@ -51,6 +51,7 @@ async function boot() {
   } catch (e) { console.warn('cache resume failed', e); }
   renderPrice();
   renderExports();
+  refreshPriceOnly(); // one immediate live poll; timer keeps it fresh every 30s
   pingBinance();
 }
 
@@ -223,6 +224,15 @@ function renderMarketCards() {
   const volAvg20 = avg(candles.slice(-21, -1).map(x => x.v));
   setText('#mVol', `${(c.v / volAvg20).toFixed(2)}×`);
   setText('#mMacd', `MACD hist ${fmtNum(ind.macdHist[i], 3)}`);
+  const fr = store.scanner.fundingRate;
+  if (Number.isFinite(fr)) {
+    setText('#mFunding', `${fr >= 0 ? '+' : ''}${(fr * 100).toFixed(4)}%`);
+    setText('#mFundingSub', `8h · ≈${fr >= 0 ? '+' : ''}${(fr * 3 * 365 * 100).toFixed(1)}% annualized · pays ${fr >= 0 ? 'longs→shorts' : 'shorts→longs'}`);
+    $('#mFunding').style.color = fr >= 0 ? 'var(--down)' : 'var(--up)';
+  } else {
+    setText('#mFunding', '—');
+    setText('#mFundingSub', 'refresh with live poll');
+  }
   setText('#mLastCandle', `${fmtPrice(c.o)} → ${fmtPrice(c.c)}`);
   setText('#mLastCandleTime', `${fmtTime(c.t)} · ${c.c >= c.o ? 'bullish' : 'bearish'} ${(((c.c - c.o) / c.o) * 100).toFixed(2)}%`);
   // EMA rail marker: clamp(price vs EMA50, ±10%) → 0..100%
@@ -337,10 +347,11 @@ const STATE_LABEL = {
   IDLE: ['IDLE — NOT SCANNING', 'state-idle'],
   WATCH: ['WAITING FOR SETUP', 'state-watch'],
   FORMING: ['RECLAIM FORMING — NOT CONFIRMED', 'state-forming'],
-  CONFIRMED: ['RECLAIM CONFIRMED ✓', 'state-confirmed'],
+  CONFIRMED: ['RECLAIM CONFIRMED — ENTRY CALCULATED', 'state-confirmed'],
   ACTIVE: ['SIMULATED TRADE ACTIVE', 'state-active'],
   STOPPED: ['STOP REACHED (simulated)', 'state-stop'],
   TARGET: ['TARGET REACHED (simulated)', 'state-win'],
+  REJECTED: ['SIGNAL REJECTED — NO RECLAIM ON CLOSE', 'state-reject'],
 };
 const STEP_ORDER = ['watch', 'forming', 'confirmed', 'entry', 'active', 'resolved'];
 
@@ -352,7 +363,7 @@ function renderScannerState(state) {
   $('#btnScannerStart').classList.toggle('hidden', store.scanner.running);
   $('#btnScannerStop').classList.toggle('hidden', !store.scanner.running);
   // Steps: cumulative highlighting
-  const reach = { IDLE: 0, WATCH: 1, FORMING: 2, CONFIRMED: 4, ACTIVE: 5, STOPPED: 6, TARGET: 6 }[state] ?? 0;
+  const reach = { IDLE: 0, WATCH: 1, FORMING: 2, REJECTED: 2, CONFIRMED: 4, ACTIVE: 5, STOPPED: 6, TARGET: 6 }[state] ?? 0;
   $$('#scannerSteps li').forEach(li => {
     const idx = STEP_ORDER.indexOf(li.dataset.step) + 1;
     li.classList.toggle('done', idx <= Math.min(reach, 6) && reach > 0);
