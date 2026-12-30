@@ -43,9 +43,9 @@ export function variationRecords(records, variationId) {
   return records.filter(r => r.variations[variationId]);
 }
 
-function bucketValue(feature, type, trainMedian) {
-  if (type === 'bool') return (v) => !!v;
-  return (v) => Number.isFinite(v) && v >= trainMedian;
+function bucketValue(key, type, trainMedian) {
+  if (type === 'bool') return (f) => !!f[key];
+  return (f) => Number.isFinite(f[key]) && f[key] >= trainMedian;
 }
 
 function rate(records, predicate, outcomeOf) {
@@ -129,7 +129,7 @@ export function discoverFeatures(train, validation, test, { accounting = 'exclud
     families.push({ family: spec.id, tested: testable.length });
 
     for (const r of testable) {
-      r.label = classifyFinding(r, spec.failure);
+      r.verdict = classifyFinding(r, spec.failure);
       r.outcomeFamily = spec.id;
       r.outcomeLabel = spec.label;
       findings.push(r);
@@ -176,7 +176,7 @@ export function classifyFinding(r, isFailureOutcome = false) {
 export function discoverCombos(train, validation, test, findings, { accounting = 'exclude', targetK = 2, maxCandidates = 10, pairLimit = 12 } = {}) {
   const fam = `win${targetK}R`;
   const candidates = findings
-    .filter(f => f.outcomeFamily === fam && !f.insufficient && (f.label === 'strong' || f.label === 'promising' || f.label === 'weak') && f.train.uplift > 0)
+    .filter(f => f.outcomeFamily === fam && !f.insufficient && (f.verdict === 'strong' || f.verdict === 'promising' || f.verdict === 'weak') && f.train.uplift > 0)
     .sort((a, b) => Math.abs(b.train.uplift) - Math.abs(a.train.uplift))
     .slice(0, maxCandidates)
     .map(f => f.key);

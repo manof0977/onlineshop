@@ -33,7 +33,7 @@ export function exportFeatureComparisonCsv(variationReport) {
   const headers = ['outcome_family', 'feature', 'feature_label', 'group', 'type', 'threshold_or_median',
     'train_n_present', 'train_n_absent', 'train_rate_present_pct', 'train_rate_absent_pct',
     'train_uplift_pp', 'train_p', 'train_q_fdr',
-    'validation_uplift_pp', 'validation_p', 'test_uplift_pp', 'test_p', 'label'];
+    'validation_uplift_pp', 'validation_p', 'test_uplift_pp', 'test_p', 'verdict'];
   const rows = [];
   for (const f of variationReport.findings) {
     if (f.insufficient) continue;
@@ -55,8 +55,8 @@ export function exportValidatedRulesCsv(variations) {
   const rows = [];
   for (const [vid, rep] of Object.entries(variations)) {
     for (const f of rep.findings) {
-      if (['strong', 'promising'].includes(f.label)) {
-        rows.push([vid, f.outcomeFamily, f.key, f.label, f.label,
+      if (['strong', 'promising'].includes(f.verdict)) {
+        rows.push([vid, f.outcomeFamily, f.key, f.label, f.verdict,
           pp(f.train?.uplift), pp(f.validation?.uplift), pp(f.test?.uplift),
           num(f.train?.q, 6), (f.train?.nPres ?? 0) + (f.train?.nAbs ?? 0), (f.test?.nPres ?? 0) + (f.test?.nAbs ?? 0)]);
       }

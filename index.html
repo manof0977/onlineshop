@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="description" content="BTCUSDT 15m EMA20 Reclaim Scanner and Historical Research Engine. Research-driven, no fabricated statistics." />
+<title>EMA20 Reclaim · BTCUSDT 15m Research Terminal</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='88'>📈</text></svg>" />
+<link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+
+<!-- ══════════ TOP BAR ══════════ -->
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark">E20</div>
+    <div class="brand-text">
+      <div class="brand-title">EMA20 RECLAIM</div>
+      <div class="brand-sub">BTCUSDT · 15m · Research Terminal</div>
+    </div>
+  </div>
+  <div class="topbar-center">
+    <span id="datasetBadge" class="badge badge-muted">NO DATASET</span>
+    <span id="binanceStatus" class="badge badge-muted" title="Reachability of Binance public API from this browser">● BINANCE —</span>
+  </div>
+  <div class="topbar-right">
+    <div class="ticker">
+      <div class="ticker-label">BTCUSDT <span class="perm">PERP</span></div>
+      <div id="tickerPrice" class="ticker-price">—</div>
+      <div id="tickerChange" class="ticker-change">—</div>
+    </div>
+    <div id="utcClock" class="utc-clock">--:--:-- UTC</div>
+  </div>
+</header>
+
+<div class="shell">
+<!-- ══════════ SIDEBAR NAV ══════════ -->
+<nav class="sidebar" id="sidebar">
+  <button class="nav-btn active" data-tab="market" title="Current market snapshot">
+    <svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-9"/><path d="M21 6h-5M21 6v5"/></svg>
+    <span>Market</span>
+  </button>
+  <button class="nav-btn" data-tab="scanner" title="Live reclaim scanner">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg>
+    <span>Scanner</span>
+  </button>
+  <button class="nav-btn" data-tab="chart" title="Candlestick chart with EMAs">
+    <svg viewBox="0 0 24 24"><path d="M7 4v3M7 17v3M7 7h0M5 7h4v10H5zM17 2v4M17 18v4M15 6h4v12h-4z"/></svg>
+    <span>Chart</span>
+  </button>
+  <button class="nav-btn" data-tab="signals" title="All detected reclaim signals">
+    <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+    <span>Signals</span>
+  </button>
+  <button class="nav-btn" data-tab="research" title="Historical research & feature discovery">
+    <svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5.2 8.4A2 2 0 0 0 6.5 20h11a2 2 0 0 0 1.7-2.6L14 9V3"/><path d="M7.5 14h9"/></svg>
+    <span>Research</span>
+  </button>
+  <button class="nav-btn" data-tab="backtest" title="Equity in R multiples">
+    <svg viewBox="0 0 24 24"><path d="M4 19h16"/><path d="M6 16l4-5 4 3 5-8"/></svg>
+    <span>Backtest</span>
+  </button>
+  <button class="nav-btn" data-tab="exports" title="Download CSV reports">
+    <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 20h16"/></svg>
+    <span>Exports</span>
+  </button>
+  <button class="nav-btn" data-tab="methodology" title="How this works — read me">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r="0.6" fill="currentColor"/></svg>
+    <span>Method</span>
+  </button>
+</nav>
+
+<main class="content">
+
+<!-- ══════════ TAB: MARKET ══════════ -->
+<section id="tab-market" class="tab active">
+  <div class="tab-head">
+    <h1>Current Market</h1>
+    <p class="muted">Live snapshot of BTCUSDT perpetual on the 15-minute timeframe. Data: Binance public API, no key required.</p>
+  </div>
+  <div class="market-grid">
+    <div class="panel span2">
+      <div class="panel-title">BTCUSDT · 15m EMA20 Reclaim — Market State <span id="liveDot" class="live-dot" title="Live updates when scanner or price poll is active"></span></div>
+      <div class="cards-row">
+        <div class="stat-card accent-gold"><div class="stat-label">Mark Price</div><div id="mPrice" class="stat-value">—</div><div id="mPriceChg" class="stat-sub">—</div></div>
+        <div class="stat-card"><div class="stat-label">EMA20</div><div id="mEma20" class="stat-value">—</div><div id="mEmaSlope" class="stat-sub">slope —</div></div>
+        <div class="stat-card"><div class="stat-label">EMA50</div><div id="mEma50" class="stat-value">—</div><div id="mEma50Dist" class="stat-sub">—</div></div>
+        <div class="stat-card"><div class="stat-label">EMA200</div><div id="mEma200" class="stat-value">—</div><div id="mEma200Dist" class="stat-sub">—</div></div>
+        <div class="stat-card"><div class="stat-label">Regime</div><div id="mRegime" class="stat-value small">—</div><div id="mAdx" class="stat-sub">ADX —</div></div>
+        <div class="stat-card"><div class="stat-label">RSI(14)</div><div id="mRsi" class="stat-value">—</div><div id="mAtr" class="stat-sub">ATR — of price</div></div>
+        <div class="stat-card"><div class="stat-label">Volume vs 20-avg</div><div id="mVol" class="stat-value">—</div><div id="mMacd" class="stat-sub">MACD hist —</div></div>
+        <div class="stat-card"><div class="stat-label">Last candle</div><div id="mLastCandle" class="stat-value small">—</div><div id="mLastCandleTime" class="stat-sub">—</div></div>
+      </div>
+      <div class="ema-rail" id="emaRail">
+        <div class="ema-rail-track" id="emaRailTrack"></div>
+        <div class="ema-rail-labels"><span>price vs EMA50 ←</span><span>→ EMA50 above price</span></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">Dataset <span id="dsSourceBadge" class="badge badge-muted">—</span></div>
+      <div class="ds-body">
+        <div class="ds-rows">
+          <div class="ds-row"><span>Candles loaded</span><b id="dsCount">0</b></div>
+          <div class="ds-row"><span>Coverage</span><b id="dsCoverage">—</b></div>
+          <div class="ds-row"><span>Last candle</span><b id="dsLast">—</b></div>
+          <div class="ds-row"><span>Validation</span><b id="dsValidation" class="ok-text">—</b></div>
+        </div>
+        <div class="btn-col">
+          <button id="btnFetchBinance" class="btn btn-primary">⬇ Fetch full history from Binance</button>
+          <div class="btn-split">
+            <button id="btnImportCsv" class="btn btn-ghost">Import CSV…</button>
+            <button id="btnImportJson" class="btn btn-ghost">Import JSON…</button>
+          </div>
+          <button id="btnLoadSynthetic" class="btn btn-ghost">Load synthetic demo data <span class="muted">(seeded, not real prices)</span></button>
+          <div class="btn-split">
+            <button id="btnResumeCache" class="btn btn-ghost">Resume saved dataset</button>
+            <button id="btnClearCache" class="btn btn-danger-ghost">Clear saved data</button>
+          </div>
+        </div>
+        <div id="fetchProgress" class="progress hidden"><div id="fetchProgressBar" class="progress-bar"></div><div id="fetchProgressText" class="progress-text">Starting…</div></div>
+        <p class="micro muted" id="dsHint">Live scanning and research both run on the loaded dataset. Full history since Sep 2019 is ~250k candles (≈150 API calls, a few minutes).</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Recent completed candles</div>
+    <div class="table-wrap"><table id="recentCandlesTable" class="table">
+      <thead><tr><th>Time (UTC)</th><th>Open</th><th>High</th><th>Low</th><th>Close</th><th>Change</th><th>EMA20</th><th>vs EMA20</th><th>Volume</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+  </div>
+</section>
+
+<!-- ══════════ TAB: SCANNER ══════════ -->
+<section id="tab-scanner" class="tab">
+  <div class="tab-head">
+    <h1>Live Scanner <span class="sim-tag">SIMULATED · NOT FINANCIAL ADVICE</span></h1>
+    <p class="muted">Polls Binance every 15s. Never confirms a signal before the 15m candle closes. Requires a loaded dataset for EMA20 accuracy.</p>
+  </div>
+  <div class="scanner-grid">
+    <div class="panel scanner-status-panel">
+      <div class="panel-title">Scanner Status</div>
+      <div id="scannerStatePill" class="state-pill state-idle">IDLE — NOT SCANNING</div>
+      <ol id="scannerSteps" class="steps">
+        <li data-step="watch"><i></i>Watching 15m candle close</li>
+        <li data-step="forming"><i></i>Reclaim forming <em>(not confirmed)</em></li>
+        <li data-step="confirmed"><i></i>Reclaim confirmed on candle close</li>
+        <li data-step="entry"><i></i>Entry / stop / targets calculated</li>
+        <li data-step="active"><i></i>Simulated trade active</li>
+        <li data-step="resolved"><i></i>Target or stop reached</li>
+      </ol>
+      <div class="scanner-controls">
+        <button id="btnScannerStart" class="btn btn-primary">▶ Start scanning</button>
+        <button id="btnScannerStop" class="btn btn-ghost hidden">■ Stop</button>
+        <button id="btnPollPrice" class="btn btn-ghost small">Refresh now</button>
+      </div>
+      <div id="scannerWarning" class="callout warn hidden"></div>
+      <div class="panel-title" style="margin-top:14px">Scanner Log</div>
+      <div id="scannerLog" class="scanner-log"><div class="log-empty">No events yet. Start the scanner to watch the 15m close.</div></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">Signal Quality <span id="sigQualityTag" class="badge badge-muted">NO ACTIVE SIGNAL</span></div>
+      <div id="liveSignalEmpty" class="empty-state">When a reclaim is detected on a closed candle, the full anatomy, EMA mechanics, entry, stop and targets will appear here — with historical frequencies from your research (never invented).</div>
+      <div id="liveSignalBody" class="hidden">
+        <div class="ohlc-strip" id="lsOhlcStrip"></div>
+        <div class="kv-grid" id="lsMechanics"></div>
+        <div class="entry-box">
+          <div class="entry-row"><span>Entry (next candle open)</span><b id="lsEntry">—</b></div>
+          <div class="entry-row danger"><span>Stop-loss (signal candle low)</span><b id="lsStop">—</b></div>
+          <div class="entry-row"><span>Risk (entry − stop)</span><b id="lsRisk">—</b></div>
+          <div class="targets-row" id="lsTargets"></div>
+        </div>
+        <div class="prob-box">
+          <div class="prob-title">Historical probability <span class="muted">(similar setups from your own research, n shown)</span></div>
+          <div id="lsProbability" class="prob-grid"><div class="prob-na">Run the Research tab first to unlock comparable-setup statistics.</div></div>
+        </div>
+        <div id="lsScore" class="score-block hidden"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Simulated Live Signals <span class="muted">(paper-trades detected by this scanner since you started it)</span></div>
+    <div class="table-wrap"><table id="liveSignalsTable" class="table">
+      <thead><tr><th>Detected (UTC)</th><th>Entry</th><th>Stop</th><th>Risk %</th><th>1R</th><th>2R</th><th>3R</th><th>5R</th><th>Status</th><th>Net R (exit)</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+  </div>
+</section>
+
+<!-- ══════════ TAB: CHART ══════════ -->
+<section id="tab-chart" class="tab">
+  <div class="tab-head row">
+    <div>
+      <h1>Chart</h1>
+      <p class="muted">BTCUSDT 15m · EMA20 gold · EMA50 blue · EMA200 purple · ◆ = detected reclaim signal. Drag to pan, scroll to zoom, double-click to reset.</p>
+    </div>
+    <div class="chart-toolbar">
+      <div class="seg" id="rangeSeg">
+        <button data-range="120">120</button>
+        <button data-range="300" class="active">300</button>
+        <button data-range="600">600</button>
+        <button data-range="1500">1500</button>
+      </div>
+      <label class="chk"><input type="checkbox" id="chkShowEma" checked /> EMAs</label>
+      <label class="chk"><input type="checkbox" id="chkShowSignals" checked /> Signals</label>
+      <button id="btnJumpToSignal" class="btn btn-ghost small">Jump to last signal</button>
+    </div>
+  </div>
+  <div class="panel chart-panel"><canvas id="mainChart"></canvas></div>
+  <div class="chart-footer muted" id="chartFooter">Load a dataset to render candles. Signal overlays appear when a signal is selected in the Signals tab.</div>
+</section>
+
+<!-- ══════════ TAB: SIGNALS ══════════ -->
+<section id="tab-signals" class="tab">
+  <div class="tab-head row">
+    <div>
+      <h1>Detected Signals</h1>
+      <p class="muted">Every BASE reclaim in the loaded dataset. Click a row to inspect the full candle anatomy, features, outcome and similar historical setups.</p>
+    </div>
+    <div class="signals-controls">
+      <select id="signalFilter" class="input">
+        <option value="all">All signals</option>
+        <option value="winners">Winners (reached ≥2R)</option>
+        <option value="losers">Losers (stopped before 1R)</option>
+        <option value="ambiguous">With ambiguous bars</option>
+        <option value="strongAnatomy">Strong anatomy (bullish, closes top 30%)</option>
+      </select>
+      <button id="btnExportSignalsView" class="btn btn-ghost small">Export current view CSV</button>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="table-wrap tall"><table id="signalsTable" class="table signals-table">
+      <thead><tr><th>#</th><th>Time (UTC)</th><th>Close</th><th>Body %</th><th>ClosePos</th><th>LowerWick %</th><th>Vol×20</th><th>EMA Δ5</th><th>Regime</th><th>1R</th><th>2R</th><th>3R</th><th>4R</th><th>5R</th><th>MFE·R</th><th>MAE·R</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <div class="pagination"><button id="sigPrev" class="btn btn-ghost small">‹ Prev</button><span id="sigPageInfo" class="muted">—</span><button id="sigNext" class="btn btn-ghost small">Next ›</button></div>
+  </div>
+</section>
+
+<!-- ══════════ TAB: RESEARCH ══════════ -->
+<section id="tab-research" class="tab">
+  <div class="tab-head">
+    <h1>Historical Research Engine</h1>
+    <p class="muted">60/20/20 chronological train/validation/test split · Benjamini–Hochberg FDR · walk-forward stability · regime segmentation · realistic costs. Findings describe the past; they are not predictions.</p>
+  </div>
+  <div class="panel">
+    <div class="research-controls">
+      <label class="field"><span>Taker fee / side (%)</span><input id="inpFee" class="input" type="number" step="0.005" min="0" value="0.045" /></label>
+      <label class="field"><span>Slippage / side (%)</span><input id="inpSlip" class="input" type="number" step="0.005" min="0" value="0.020" /></label>
+      <label class="field"><span>Accounting</span>
+        <select id="selAccounting" class="input">
+          <option value="exclude">Ambiguous bars excluded (default)</option>
+          <option value="loss">Ambiguous bars counted as losses (conservative)</option>
+        </select>
+      </label>
+      <button id="btnRunResearch" class="btn btn-primary big">Run research on loaded dataset</button>
+      <div id="researchProgress" class="progress hidden"><div id="researchProgressBar" class="progress-bar"></div><div id="researchProgressText" class="progress-text">Working…</div></div>
+    </div>
+    <div id="researchSummary" class="research-summary hidden"></div>
+  </div>
+
+  <div id="researchResults" class="hidden">
+    <div class="variation-tabs" id="variationTabs"></div>
+    <div class="panel">
+      <div class="panel-title">Outcome summary — <span id="resVarLabel"></span> <span id="resVarN" class="muted"></span></div>
+      <div class="table-wrap"><table id="outcomeTable" class="table"></table></div>
+      <div class="micro muted">Reaches ≥kR also count toward 1R…(k−1)R (explicit). Ambiguous = stop and target printed in the same 15m bar; these are excluded here unless you switch accounting. "Stopped before 1R" = stopped at/below the 1R target without reaching it. Net expectancy includes both-side fees + slippage.</div>
+    </div>
+    <div class="two-col">
+      <div class="panel">
+        <div class="panel-title">By year (all signals)</div>
+        <div class="table-wrap"><table id="perYearTable" class="table"></table></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">By market regime</div>
+        <div class="table-wrap"><table id="perRegimeTable" class="table"></table></div>
+        <div class="micro muted">bull: close&gt;EMA50 &amp; EMA50 rising · bear: close&lt;EMA50 &amp; EMA50 falling · sideways: otherwise.</div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Feature discovery — <span id="findingsFamilyLabel">win2R</span></div>
+      <div class="findings-toolbar">
+        <div class="pill-row" id="familyPills"></div>
+        <div class="pill-row" id="verdictPills"></div>
+      </div>
+      <div class="table-wrap tall"><table id="findingsTable" class="table findings-table">
+        <thead><tr><th>Feature</th><th>Group</th><th>n (tr)</th><th>Train ↑pp</th><th>q (FDR)</th><th>Valid ↑pp</th><th>Test ↑pp</th><th>Verdict</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+      <div class="micro muted">↑pp = percentage-point difference in success rate vs the complementary group (above vs below train median, or present vs absent). q&lt;0.05 survives BH correction. Verdicts: <b class="v-strong">STRONG</b> = survives FDR, same direction in validation and test (test p&lt;0.1) · <b class="v-promising">PROMISING</b> = survives FDR, direction consistent, test not conclusive · <b class="v-weak">WEAK</b> = FDR-borderline or mixed · <b class="v-unreliable">UNRELIABLE</b> = direction flips out-of-sample · <b class="v-failure">FAILURE</b> = predicts early stop / lower win rate. Overfit = train↑&gt;5pp &amp; gap to test &gt;15pp with sign flip.</div>
+    </div>
+    <div class="two-col">
+      <div class="panel">
+        <div class="panel-title">Validated feature pairs <span class="muted">(top by test uplift, 2R outcome)</span></div>
+        <div class="table-wrap"><table id="combosTable" class="table"></table></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">Walk-forward stability <span class="muted">(expanding window, 2R)</span></div>
+        <div id="walkForwardBox" class="wf-box"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════ TAB: BACKTEST ══════════ -->
+<section id="tab-backtest" class="tab">
+  <div class="tab-head">
+    <h1>Backtest — Cumulative R</h1>
+    <p class="muted">Each signal risks 1R. Equity shown in R multiples with both-side fees and slippage deducted per trade. Chronological order. Not a promise of future returns.</p>
+  </div>
+  <div class="backtest-grid">
+    <div class="panel">
+      <div class="bt-controls">
+        <label class="field"><span>Variation</span>
+          <select id="selBacktestVariation" class="input">
+            <option value="base">BASE — official definition</option>
+            <option value="v1">V1 — opens below, closes above</option>
+            <option value="v2">V2 — opens above, dips below, closes above</option>
+            <option value="v3">V3 — decisive close above</option>
+            <option value="v4">V4 — reclaim after ≥3 closes below</option>
+          </select>
+        </label>
+        <label class="field"><span>Accounting</span>
+          <select id="selBacktestAccounting" class="input">
+            <option value="exclude">Ambiguous excluded</option>
+            <option value="loss">Ambiguous as losses</option>
+          </select>
+        </label>
+        <label class="field"><span>Exit at</span>
+          <select id="selExitTarget" class="input">
+            <option value="0">1R target</option>
+            <option value="1" selected>2R target</option>
+            <option value="2">3R target</option>
+            <option value="3">4R target</option>
+            <option value="4">5R target</option>
+          </select>
+        </label>
+      </div>
+      <div class="cards-row" id="btStatCards"></div>
+      <div class="micro muted" id="btNote"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Cumulative R curve</div>
+      <div class="equity-wrap"><canvas id="equityCurve"></canvas></div>
+      <div class="micro muted">R multiples, not currency. Max drawdown and loss streak shown above. Past performance does not guarantee future results.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════ TAB: EXPORTS ══════════ -->
+<section id="tab-exports" class="tab">
+  <div class="tab-head">
+    <h1>Exports</h1>
+    <p class="muted">CSVs open in Excel / pandas / anything. Exports reflect the currently loaded dataset and (for research exports) the last completed research run.</p>
+  </div>
+  <div id="exportGrid" class="export-grid"></div>
+</section>
+
+<!-- ══════════ TAB: METHODOLOGY ══════════ -->
+<section id="tab-methodology" class="tab">
+  <div class="tab-head">
+    <h1>Methodology & Honest Limitations</h1>
+    <p class="muted">Read this before trusting a single number in this terminal.</p>
+  </div>
+  <div class="method-doc">
+    <div class="method-block"><h2>1 · What a signal is (exact, locked definitions)</h2>
+      <p><b>BASE (official):</b> a completed 15-minute BTCUSDT candle whose <b>open ≤ EMA20</b> and <b>close &gt; EMA20</b>. Investigated separately, never silently mixed:</p>
+      <ul>
+        <li><b>V1</b> — open strictly below EMA20, close above it (the classic pullback reclaim; a subset of BASE).</li>
+        <li><b>V2</b> — open ≥ EMA20, dips below intrabar (low &lt; EMA20), closes back above.</li>
+        <li><b>V3</b> — trades below EMA20 and closes <em>decisively</em> above (body ≥ 50% of range, close ≥ 60% of range from the low).</li>
+        <li><b>V4</b> — closes above EMA20 after ≥ 3 consecutive closes below it.</li>
+      </ul>
+      <p>EMA20 at candle <i>i</i> uses only candles ≤ <i>i</i>. No future information is ever used to detect a signal or compute a feature.</p>
+    </div>
+    <div class="method-block"><h2>2 · Entry, stop, targets, accounting</h2>
+      <ul>
+        <li><b>Entry</b> = open of the candle immediately after the signal candle.</li>
+        <li><b>Stop-loss</b> = low of the signal candle. <b>Risk (1R)</b> = entry − signal low. If risk ≤ 0 the signal is excluded.</li>
+        <li><b>Targets</b>: 1R…5R = entry + k×risk. Touches are measured on candle <b>high/low</b>, including the entry candle itself.</li>
+        <li>A trade reaching 5R has reached 1R–4R as well (reported explicitly).</li>
+        <li><b>Ambiguity:</b> if one bar's high and low bracket both the stop and a target, that target is labelled <b>AMBIGUOUS</b>. Ambiguous trades are <b>excluded</b> from headline win rates (and additionally reported counted as losses). They are <b>never</b> auto-counted as wins.</li>
+        <li><b>Outcomes</b> per target: win / loss / ambiguous / open. MFE = max favorable excursion from entry; MAE = max adverse excursion; both also reported in R.</li>
+      </ul>
+    </div>
+    <div class="method-block"><h2>3 · Validation protocol (false-discovery control)</h2>
+      <ul>
+        <li><b>Chronological split</b>: first 60% of signals (by time) = train (feature selection), next 20% = validation (sanity), last 20% = test (final, untouched). The test set never informs selection.</li>
+        <li><b>Multiple-testing control</b>: every family of tests (variation × outcome) undergoes Benjamini–Hochberg FDR at q &lt; 0.05.</li>
+        <li><b>Minimum samples</b>: a feature bucket needs ≥ 20 train observations (≥ 8 in validation/test) to be evaluated at all.</li>
+        <li><b>Walk-forward</b>: expanding-window checkpoints (40/60/80%) report how consistently each effect reappears out-of-sample.</li>
+        <li><b>Overfitting flag</b>: train uplift &gt; +5pp with a &gt; 15pp gap to the test set <em>and</em> a sign flip marks the finding as overfit.</li>
+        <li><b>Regime segmentation</b>: every headline metric is also reported for bull / bear / sideways separately — an effect that only works in one regime is labelled as such.</li>
+        <li><b>Costs</b>: default 0.045% taker fee + 0.020% slippage per side, both sides charged, netted against R in expectancy figures.</li>
+      </ul>
+    </div>
+    <div class="method-block"><h2>4 · Findings labels</h2>
+      <ul>
+        <li><b class="v-strong">STRONG &amp; VALIDATED</b> — survives FDR on train, same direction in validation, same direction on the untouched test set with p &lt; 0.1.</li>
+        <li><b class="v-promising">PROMISING — NOT VALIDATED</b> — survives FDR and direction is consistent in validation/test, but the test set is not conclusive yet.</li>
+        <li><b class="v-weak">WEAK</b> — borderline FDR or mixed direction; treat as noise until more data confirms it.</li>
+        <li><b class="v-unreliable">UNRELIABLE</b> — direction flips out-of-sample; likely curve-fit.</li>
+        <li><b class="v-failure">FAILURE CHARACTERISTIC</b> — predicts early stop-out better than chance, or predicts below-baseline success.</li>
+      </ul>
+      <p class="warn-text">No rule in this terminal is claimed profitable unless it survives out-of-sample testing <em>and</em> realistic costs. Research variables (RSI, MACD, ADX, volume, funding if provided, etc.) are treated as candidates to be tested — never as assumed-good conditions.</p>
+    </div>
+    <div class="method-block"><h2>5 · Data, caching, reproducibility</h2>
+      <ul>
+        <li><b>Source</b>: Binance USDⓈ-M perpetual BTCUSDT 15m klines via the public REST API (client-side, keyless). Full history since Sep 2019 ≈ 250,000 candles.</li>
+        <li><b>Alternative bulk path</b>: <a href="https://data.binance.vision" target="_blank" rel="noreferrer">data.binance.vision</a> monthly CSVs, imported via the CSV importer (columns auto-detected, ms/µs timestamps auto-detected). Use this if Binance is unreachable from your region or you want the the archival dataset.</li>
+        <li><b>Caching</b>: datasets and analysis summaries persist in your browser (IndexedDB) and can be resumed or cleared at any time. Nothing is uploaded anywhere.</li>
+        <li><b>Determinism</b>: the engine is pure functions over the candle series. The same dataset always produces byte-identical signal records — verified by automated tests (<code>npm test</code>), including a two-run equality check.</li>
+        <li><b>Synthetic demo</b>: a seeded random-walk dataset with regime switching is bundled for evaluation. It is labeled synthetic everywhere and must never be confused with real price history.</li>
+      </ul>
+    </div>
+    <div class="method-block"><h2>6 · What this is NOT</h2>
+      <ul>
+        <li>Not financial advice, not an execution system, not an order router. The scanner "trades" are hypothetical paper entries at the next candle open.</li>
+        <li>Not a prediction of profits. Crypto markets are non-stationary; relationships discovered on 2019–2026 data can decay. Re-run research after every major regime change.</li>
+        <li>Feature discovery tests ~80 variables — even with FDR control, some labelled effects will be false positives. Demand that a rule show up validated <em>and</em> make economic sense before trusting it.</li>
+        <li>Funding rates and open interest are not in the base dataset and are marked <em>research extensions</em>; they enter analysis only if you supply them.</li>
+        <li>Slippage model is a flat estimate per side; real fills on volatile 15m bars can be worse. Size positions accordingly.</li>
+      </ul>
+      <p class="fineprint">Independent research software, not affiliated with or endorsed by Binance. BTCUSDT is a trademark of the exchange operator. Past performance is not indicative of future results. Risk of loss is real.</p>
+    </div>
+  </div>
+</section>
+
+</main>
+</div>
+
+<!-- ══════════ SIGNAL DETAIL DRAWER ══════════ -->
+<aside id="signalDrawer" class="drawer" aria-hidden="true">
+  <div class="drawer-head">
+    <div><div class="drawer-title" id="drawerTitle">Signal</div><div class="drawer-sub" id="drawerTime">—</div></div>
+    <button id="drawerClose" class="icon-btn" aria-label="Close">✕</button>
+  </div>
+  <div class="drawer-body" id="drawerBody"></div>
+  <div class="drawer-foot">
+    <button id="drawerShowOnChart" class="btn btn-primary">Show on chart</button>
+    <button id="drawerCloseBottom" class="btn btn-ghost">Close</button>
+  </div>
+</aside>
+<div id="drawerScrim" class="scrim"></div>
+
+<div id="toast" class="toast"></div>
+<input type="file" id="fileCsv" accept=".csv,text/csv" hidden />
+<input type="file" id="fileJson" accept=".json,application/json" hidden />
+
+<script type="module" src="js/app/main.js"></script>
+</body>
+</html>

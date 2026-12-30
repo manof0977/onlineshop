@@ -25,13 +25,13 @@ export function scoreSignal(record, baseVariation, allRecords, { knnK = 25 } = {
   for (const f of families) {
     if (!presentBin(record, f)) continue;
     if (f.insufficient) continue;
-    const w = LABEL_WEIGHT[f.label] ?? 0;
+    const w = LABEL_WEIGHT[f.verdict] ?? 0;
     if (w === 0) continue;
     const validatedUplift = pooledUplift(f);
     if (validatedUplift === null) continue;
     const pts = clamp(validatedUplift * 100, -25, 25) * w;
     if (f.outcomeFamily === 'stopBefore1R') {
-      if (f.label === 'failure') {
+      if (f.verdict === 'failure') {
         score -= Math.abs(pts);
         failureRisks.push(describe(f, pts, 'raises early-stop probability'));
       }
@@ -99,9 +99,9 @@ function pooledUplift(f) {
 function describe(f, pts, why) {
   const u = f.train?.uplift;
   return {
-    label: f.label,
+    label: f.verdict,
     points: Math.round(pts * 10) / 10,
-    featureLabel: f.featureLabel ?? f.featureLabelText ?? f.labelText ?? f.key,
+    featureLabel: f.label,
     key: f.key,
     group: f.group,
     why,

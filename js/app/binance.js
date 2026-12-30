@@ -1,0 +1,92 @@
+// app/binance.js — Binance USDⓈ-M Perpetual public market data (no API key required)
+// fapi.binance.com exposes CORS-enabled endpoints; everything is fetched client-side from the user's browser.
+// No data leaves the machine except requests to Binance.
+
+const FAPI = 'https://fapi.binance.com';
+const VISION_NOTE = 'https://data.binance.vision';
+
+export const SYMBOL = 'BTCUSDT';
+export const INTERVAL = '15m';
+const INTERVAL_MS = 900_000;
+const FULL_HISTORY_START = Date.UTC(2019, 8, 8); // BTCUSDT USDⓈ-M perpetual launch era (Sep 2019)
+
+async function fetchJson(url, { retries = 4, timeoutMs = 15000 } = {}) {
+  let lastErr = null;
+  for (let attempt = 0; attempt < retries; attempt++) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, { signal: ctrl.signal });
+      clearTimeout(timer);
+      if (res.status === 429 || res.status === 418) { // rate limited / banned
+        const wait = Math.min(8000, 800 * 2 ** attempt);
+        await sleep(wait);
+        continue;
+      }
+      if (!res.ok) throw new Error(`HTTP ${res.status} from ${url}`);
+      return await res.json();
+    } catch (e) {
+      clearTimeout(timer);
+      lastErr = e;
+      await sleep(400 * (attempt + 1));
+    }
+  }
+  throw lastErr ?? new Error('fetch failed');
+}
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+// Page through klines from startTime to now (or endTime). ~1500 candles per call.
+export async function fetchFullHistory({ onProgress, signal, maxCandles = null, startTime = null } = {}) {
+  const start = startTime ?? FULL_HISTORY_START;
+  let cursor = start;
+  const out = [];
+  const now = Date.now();
+  const totalEst = Math.floor((now - start) / INTERVAL_MS);
+  while (cursor < now) {
+    if (signal?.aborted) throw new DOMException('Aborted by user', 'AbortError');
+    const url = `${FAPI}/fapi/v1/klines?symbol=${SYMBOL}&interval=${INTERVAL}&startTime=${cursor}&limit=1500`;
+    const batch = await fetchJson(url);
+    if (!Array.isArray(batch) || batch.length === 0) break;
+    for (const k of batch) {
+      out.push({ t: +k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5] });
+    }
+    const lastOpenTime = +batch[batch.length - 1][0];
+    onProgress?.({ fetched: out.length, totalEst, cursor, lastTime: lastOpenTime });
+    if (maxCandles && out.length >= maxCandles) break;
+    if (batch.length < 1500) break; // reached the present
+    cursor = lastOpenTime + INTERVAL_MS;
+    await sleep(120); // gentle on rate limits
+  }
+  return out;
+}
+
+// Single lightweight call used by the live scanner (last N klines)
+export async function fetchRecentKlines(limit = 3) {
+  const url = `${FAPI}/fapi/v1/klines?symbol=${SYMBOL}&interval=${INTERVAL}&limit=${limit}`;
+  const batch = await fetchJson(url, { retries: 3 });
+  return batch.map(k => ({ t: +k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5], closeTime: +k[6], isFinal: +k[6] < Date.now() }));
+}
+
+export async function fetchPremiumIndex() {
+  return fetchJson(`${FAPI}/fapi/v1/premiumIndex?symbol=${SYMBOL}`, { retries: 3 });
+}
+export async function fetch24hrTicker() {
+  return fetchJson(`${FAPI}/fapi/v1/ticker/24hr?symbol=${SYMBOL}`, { retries: 3 });
+}
+export async function ping() {
+  try {
+    const r = await fetch(`${FAPI}/fapi/v1/ping`, { method: 'GET' });
+    return r.ok;
+  } catch { return false; }
+}
+
+export function binanceVisionHelp() {
+  return [
+    'Bulk CSV option (recommended for full history):',
+    '1. Open https://data.binance.vision/?prefix=data/futures/um/monthly/klines/BTCUSDT/15m/ in a browser',
+    '2. Download monthly ZIP files, extract the .csv, and combine them chronologically',
+    '3. Use "Import CSV" here — columns open_time,open,high,low,close,volume are detected automatically',
+    'Alternatively the app can page through the public REST API directly with the button above.',
+    `If fapi.binance.com is unreachable from your region, use the CSV route from ${VISION_NOTE}.`,
+  ];
+}
