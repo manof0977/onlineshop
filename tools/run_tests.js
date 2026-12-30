@@ -1,0 +1,280 @@
+// tools/run_tests.js — Node test runner (no external deps)
+import { ema, sma, stdev, rsi, atr, macd, adx, bollinger } from '../js/engine/indicators.js';
+import { validateCandles, parseCsv, parseJsonCandles, resampleToPeriod } from '../js/engine/data.js';
+import { computeDerived } from '../js/engine/features.js';
+import { detectVariations, findSignals, simulateOutcome, aggregateOutcomes, buildSignalRecord } from '../js/engine/signals.js';
+import { computeIndicators } from '../js/engine/indicators.js';
+import { runResearch, buildDataset, similarSetups } from '../js/engine/research.js';
+import { scoreSignal } from '../js/engine/scoring.js';
+import { exportSignalsCsv, exportBacktestCsv, exportFeatureComparisonCsv } from '../js/engine/exports.js';
+import { generateSynthetic } from '../js/engine/synthetic.js';
+
+let passed = 0, failed = 0;
+const failures = [];
+function test(name, fn) {
+  try { fn(); passed++; console.log(`  ✓ ${name}`); }
+  catch (e) { failed++; failures.push({ name, error: e }); console.log(`  ✗ ${name}\n      ${e.message}`); }
+}
+async function testAsync(name, fn) {
+  try { await fn(); passed++; console.log(`  ✓ ${name}`); }
+  catch (e) { failed++; failures.push({ name, error: e }); console.log(`  ✗ ${name}\n      ${e.message}`); }
+}
+function assert(cond, msg) { if (!cond) throw new Error(msg || 'assertion failed'); }
+function assertClose(a, b, tol, msg) { if (!Number.isFinite(a) || Math.abs(a - b) > tol) throw new Error(msg || `expected ${a} ≈ ${b} (±${tol})`); }
+const approx = (a, b, tol = 1e-9) => Math.abs(a - b) <= tol;
+const mkC = (t, o, h, l, c, v = 100) => ({ t, o, h, l, c, v });
+
+console.log('\n── indicators ──────────────────────────────');
+test('sma computes simple average with correct warmup', () => {
+  const out = sma([1, 2, 3, 4, 5], 3);
+  assert(Number.isNaN(out[0]) && Number.isNaN(out[1]), 'warmup should be NaN');
+  assertClose(out[2], 2, 1e-12); assertClose(out[3], 3, 1e-12); assertClose(out[4], 4, 1e-12);
+});
+test('ema is SMA-seeded and follows +1 increments on arithmetic series', () => {
+  const vals = Array.from({ length: 10 }, (_, i) => i + 1);
+  const out = ema(vals, 3);
+  assertClose(out[2], 2, 1e-12, 'seed = SMA(1,2,3) = 2');
+  assertClose(out[3], 3, 1e-12); assertClose(out[4], 4, 1e-12); assertClose(out[9], 9, 1e-12);
+});
+test('ema matches hand-computed recursive value', () => {
+  const vals = [10, 12, 11, 13, 15, 14, 16];
+  const out = ema(vals, 3);
+  const k = 0.5;
+  const e3 = (10 + 12 + 11) / 3; // 11
+  const e4 = 13 * k + e3 * (1 - k);
+  const e5 = 15 * k + e4 * (1 - k);
+  assertClose(out[2], e3, 1e-12); assertClose(out[3], e4, 1e-12); assertClose(out[4], e5, 1e-12);
+});
+test('stdev of constant series is 0; bollinger mid equals sma', () => {
+  const consts = new Array(30).fill(7);
+  const sd = stdev(consts, 20);
+  assertClose(sd[19], 0, 1e-12);
+  const closes = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21];
+  const bb = bollinger(closes, 20, 2);
+  const midRef = sma(closes, 20);
+  assertClose(bb.mid[20], midRef[20], 1e-9);
+});
+test('rsi of a strictly rising series is 100; bounded in [0,100]', () => {
+  const up = Array.from({ length: 40 }, (_, i) => 100 + i);
+  const r = rsi(up, 14);
+  assertClose(r[39], 100, 1e-9);
+  const mixed = [44, 44.15, 43.9, 44.5, 43.5, 44.3, 45, 44.8, 45.4, 46.1, 45.6, 46, 46.8, 47.3, 46.5, 47.9];
+  const r2 = rsi(mixed, 14);
+  assert(r2[15] >= 0 && r2[15] <= 100, 'RSI out of bounds');
+});
+test('atr of constant-range candles equals the range', () => {
+  const cs = Array.from({ length: 30 }, (_, i) => mkC(i * 900_000, 100, 103, 99, 101));
+  const a = atr(cs, 14);
+  // TR = max(h-l=4, |h-prevC|, |l-prevC|) — with close 101: max(4, 2, 2) = 4
+  assertClose(a[29], 4, 1e-9);
+});
+test('macd histogram = macd - signal; adx within [0,100]', () => {
+  const closes = generateSynthetic({ count: 300, seed: 7 }).map(c => c.c);
+  const { macdLine, signal, histogram } = macd(closes, 12, 26, 9);
+  const i = closes.length - 1;
+  assertClose(histogram[i], macdLine[i] - signal[i], 1e-9);
+  const cs = generateSynthetic({ count: 300, seed: 7 });
+  const a = adx(cs, 14);
+  const last = a[a.length - 1];
+  assert(!Number.isNaN(last) && last >= 0 && last <= 100, 'ADX out of bounds');
+});
+
+console.log('\n── data ───────────────────────────────────');
+test('validateCandles sorts, dedupes and repairs high/low', () => {
+  const raw = [
+    mkC(2000, 10, 11, 9, 10.5),   // will be sorted to front? no: t=2000 > t=1000
+    mkC(1000, 10, 10.4, 9.6, 10.2), // high 10.4 < max(o,c)=10.2? no, 10.4 ok
+    mkC(1000, 10, 10, 9, 10),      // duplicate t=1000 → dropped
+    mkC(3000, 10, 10, 9, 9.9),     // high 10 < max(o,c)=10 → ok; low 9 > min(o,c)=9.9? no
+  ];
+  const v = validateCandles(raw, '15m');
+  assert(v.clean.length === 3, `expected 3 clean candles, got ${v.clean.length}`);
+  assert(v.clean[0].t === 1000 && v.clean[2].t === 3000, 'must be sorted ascending');
+});
+test('validateCandles repairs high < max(o,c)', () => {
+  const v = validateCandles([mkC(1000, 10, 9, 8, 10.5)], '15m');
+  assertClose(v.clean[0].h, 10.5, 1e-12);
+  assert(v.warnings.length >= 1, 'expected a repair warning');
+});
+test('parseCsv handles header row and microsecond timestamps', () => {
+  const csv = 'open_time,open,high,low,close,volume,close_time,qv,count,tbv,tbqv,ignore\n1640995200000000,100,105,95,102,10,0,0,0,0,0,0\n';
+  const cs = parseCsv(csv);
+  assert(cs.length === 1, 'one candle expected');
+  assert(cs[0].t === 1640995200000, 'µs → ms conversion');
+  assertClose(cs[0].o, 100, 1e-12);
+});
+test('parseJsonCandles accepts {t,o,h,l,c,v} list', () => {
+  const cs = parseJsonCandles(JSON.stringify([{ t: 1000, o: 1, h: 2, l: 0.5, c: 1.5, v: 10 }]));
+  assert(cs.length === 1 && cs[0].c === 1.5, 'parse failed');
+});
+test('resampleToPeriod aggregates OHLCV correctly', () => {
+  const cs = [mkC(0, 100, 101, 99, 100.5), mkC(900_000, 100.5, 103, 100, 102), mkC(1_800_000, 102, 104, 101.5, 103.5), mkC(2_700_000, 103.5, 105, 103, 104)];
+  const h1 = resampleToPeriod(cs, 60);
+  assert(h1.length === 1, 'all in one 60m bucket');
+  assertClose(h1[0].h, 105, 1e-12); assertClose(h1[0].l, 99, 1e-12); assertClose(h1[0].o, 100, 1e-12); assertClose(h1[0].c, 104, 1e-12);
+});
+
+console.log('\n── signal detection & outcomes ─────────────');
+function fakeIndicators(ema20Arr, n) {
+  const closes = Array.from({ length: n }, () => 100);
+  return {
+    closes, volumes: closes.map(() => 100),
+    ema20: ema20Arr, ema50: ema20Arr.map(() => 100), ema200: ema20Arr.map(() => 100),
+    rsi14: ema20Arr.map(() => 50), macdLine: [], macdSignal: [], macdHist: ema20Arr.map(() => 0),
+    atr14: ema20Arr.map(() => 2), bb: { mid: [], upper: [], lower: [], widthPct: ema20Arr.map(() => 5) },
+    adx14: ema20Arr.map(() => 20), don: { upper: ema20Arr.map(() => 110), lower: ema20Arr.map(() => 90) },
+    volSma5: [], volSma10: [], volSma20: [],
+  };
+}
+const derOf = (cs) => computeDerived(cs);
+
+test('BASE signal: open at/below EMA20, close above → detected', () => {
+  const cs = [mkC(0, 99, 101, 98, 100.5)]; // close 100.5 > ema 100, open 99 <= ema
+  const ind = fakeIndicators([100], 1);
+  const v = detectVariations(cs, ind, derOf(cs), 0);
+  assert(v.base === true && v.v1 === true, 'base & v1 expected true');
+});
+test('V2: open above EMA, dips below, closes above', () => {
+  const cs = [mkC(0, 101, 102, 98.5, 101.5)]; // open>=ema, low<ema, close>ema
+  const ind = fakeIndicators([100], 1);
+  const v = detectVariations(cs, ind, derOf(cs), 0);
+  assert(v.base === false && v.v2 === true, 'v2 only');
+});
+test('V4: close above EMA after ≥3 consecutive closes below', () => {
+  const emaArr = [100, 100, 100, 100, 100];
+  const cs = [
+    mkC(0, 99, 99.5, 98, 99), mkC(1, 99, 99.5, 97, 98), mkC(2, 98, 99, 97.5, 98.5), mkC(3, 98.5, 99, 98, 99), // three closes below 100
+    mkC(4, 99, 101.5, 98.8, 101), // reclaim
+  ];
+  const ind = fakeIndicators(emaArr, 5);
+  const v = detectVariations(cs, ind, derOf(cs), 4);
+  assert(v.v4 === true, 'v4 expected');
+});
+test('simulateOutcome: entry = next open, stop = signal low, 1R correct', () => {
+  const cs = [mkC(0, 100, 103, 97, 102), mkC(900_000, 104, 106, 103, 105)];
+  const out = simulateOutcome(cs, 0, { feeRate: 0, slippage: 0 });
+  assertClose(out.entry, 104, 1e-12);
+  assertClose(out.stop, 97, 1e-12);
+  assertClose(out.risk, 7, 1e-12);
+  assertClose(out.targets[0], 111, 1e-12);
+  assertClose(out.targets[4], 139, 1e-12);
+});
+test('simulateOutcome: straight-to-target path wins all targets', () => {
+  const cs = [mkC(0, 100, 101, 98, 102), mkC(900_000, 104, 200, 103, 150)];
+  const out = simulateOutcome(cs, 0, { feeRate: 0.00045, slippage: 0.0002 });
+  assert(out.resolution.every(r => r === 'win'), `expected all win, got ${out.resolution}`);
+  assert(out.mfeR >= 5 - 1e-9, 'MFE should exceed 5R');
+  assert(out.maeR >= 0, 'MAE tracked');
+  assert(out.barsToStop === null, 'no stop');
+});
+test('simulateOutcome: stopped out on first bar → all losses', () => {
+  const cs = [mkC(0, 100, 101, 98, 102), mkC(900_000, 104, 105, 90, 92)];
+  const out = simulateOutcome(cs, 0, { feeRate: 0.00045, slippage: 0.0002 });
+  assert(out.resolution.every(r => r === 'loss'), `expected all loss, got ${out.resolution}`);
+  assertClose(out.barsToStop, 1, 1e-12);
+  assert(out.netRLoss < -1, 'net R should include round-trip costs');
+});
+test('simulateOutcome: same bar touches stop and 1R → AMBIGUOUS, never a win', () => {
+  const cs = [mkC(0, 100, 101, 98, 102), mkC(900_000, 104, 112, 97.5, 108)]; // high≥111 (1R), low≤98 (stop)
+  const out = simulateOutcome(cs, 0, { feeRate: 0, slippage: 0 });
+  assert(out.resolution[0] === 'ambiguous', `expected ambiguous, got ${out.resolution[0]}`);
+});
+test('simulateOutcome: target reached in an EARLIER bar than stop → win', () => {
+  const cs = [mkC(0, 100, 101, 98, 102),
+    mkC(900_000, 104, 112, 103, 110),   // reaches 1R (111)? high 112 ≥ 111 → touch at bar 1
+    mkC(1_800_000, 110, 111, 90, 91)];  // stop hit bar 2
+  const out = simulateOutcome(cs, 0, { feeRate: 0, slippage: 0 });
+  assert(out.resolution[0] === 'win', `expected win, got ${out.resolution[0]}`);
+  assert(out.resolution[1] === 'loss', '2R never reached before stop');
+});
+test('simulateOutcome: higher targets resolve independently', () => {
+  const cs = [mkC(0, 100, 101, 98, 102), mkC(900_000, 104, 125, 103, 120)]; // 1R..3R reached (111,118,125), not 4R/5R
+  const out = simulateOutcome(cs, 0, { feeRate: 0, slippage: 0 });
+  assert(out.resolution[0] === 'win' && out.resolution[1] === 'win' && out.resolution[2] === 'win', '1-3R win');
+  assert(out.resolution[3] === 'open' || out.resolution[3] === 'loss', '4R not reached');
+});
+test('aggregateOutcomes: exclude accounting drops ambiguous from rate denominator', () => {
+  const cs1 = [mkC(0, 100, 101, 98, 102), mkC(900_000, 104, 112, 97.5, 108)]; // ambiguous at 1R
+  const cs2 = [mkC(0, 100, 101, 98, 102), mkC(900_000, 104, 200, 103, 150)];  // win
+  const trades = [
+    { outcome: simulateOutcome(cs1, 0, { feeRate: 0, slippage: 0 }) },
+    { outcome: simulateOutcome(cs2, 0, { feeRate: 0, slippage: 0 }) },
+  ];
+  const agg = aggregateOutcomes(trades, 'exclude');
+  assertClose(agg.perTarget[0].successRate, 1.0, 1e-9, 'ambiguous excluded → 1/1 win');
+  const aggLoss = aggregateOutcomes(trades, 'loss');
+  assertClose(aggLoss.perTarget[0].successRate, 0.5, 1e-9, 'ambiguous as loss → 1/2');
+});
+test('win-counts propagate: reaching 5R counts toward 1-4R', () => {
+  const cs = [mkC(0, 100, 101, 98, 102), mkC(900_000, 104, 200, 103, 150)];
+  const out = simulateOutcome(cs, 0, { feeRate: 0, slippage: 0 });
+  assert(out.resolution.slice(0, 5).every(r => r === 'win'), 'a 5R winner must win 1R-4R too');
+});
+
+console.log('\n── research pipeline (synthetic data) ──────');
+test('runResearch produces consistent counts and chronological split', () => {
+  const candles = generateSynthetic({ count: 6000, seed: 123 });
+  const res = runResearch(candles, { feeRate: 0.00045, slippage: 0.0002 });
+  const base = res.perVariation.base;
+  assert(base.total > 0, 'expected at least one base signal in 6000 candles');
+  assert(base.splitSizes.train + base.splitSizes.validation + base.splitSizes.test === base.total, 'split sums to total');
+  for (const k of [0, 1, 2, 3, 4]) {
+    const p = base.outcomes.exclude.overall.perTarget[k];
+    assert(p.wins + p.losses + p.ambiguous + p.open === base.total, `target ${k + 1} counts must sum`);
+  }
+  assert(base.outcomes.exclude.train.perTarget[0].resolved + base.outcomes.exclude.test.perTarget[0].resolved <= base.outcomes.exclude.overall.perTarget[0].resolved + 1, 'train+test ≤ overall');
+  for (const f of base.findings) {
+    if (f.train?.q !== undefined) assert(f.train.q >= 0 && f.train.q <= 1, 'q must be in [0,1]');
+  }
+  for (const y of base.perYear) assert(y.total > 0, 'year bucket non-empty');
+});
+test('research is deterministic on identical input', () => {
+  const candles = generateSynthetic({ count: 4000, seed: 999 });
+  const a = runResearch(candles, { feeRate: 0.00045, slippage: 0.0002 });
+  const b = runResearch(candles, { feeRate: 0.00045, slippage: 0.0002 });
+  const summarize = (res) => VARIATION_SUMMARY(res);
+  assert(JSON.stringify(summarize(a)) === JSON.stringify(summarize(b)), 'identical input must produce identical output');
+});
+function VARIATION_SUMMARY(res) {
+  return Object.entries(res.perVariation).map(([k, v]) => ({
+    k, total: v.total,
+    wins: v.outcomes.exclude.overall.perTarget.map(p => p.wins),
+    ambiguous: v.outcomes.exclude.overall.ambiguousTotal,
+    findings: v.findings.filter(f => !f.insufficient).map(f => [f.key, f.outcomeFamily, f.label, f.train.uplift?.toFixed(6), f.train.q?.toFixed(6)]),
+  }));
+}
+test('kNN similarSetups returns requested count, self excluded', () => {
+  const candles = generateSynthetic({ count: 4000, seed: 55 });
+  const records = buildDataset(candles, { feeRate: 0.00045, slippage: 0.0002 });
+  assert(records.length > 30, 'need enough records for kNN');
+  const sim = similarSetups(records, records[10], 10);
+  assert(sim.count === 10, 'k respected');
+  assert(sim.nearest.every(n => n.record.index !== records[10].index), 'self excluded');
+  assert(Number.isFinite(sim.aggregate.avgMfeR), 'aggregate MFE finite');
+});
+test('scoring returns bounded score with evidence arrays', () => {
+  const candles = generateSynthetic({ count: 4000, seed: 77 });
+  const res = runResearch(candles, { feeRate: 0.00045, slippage: 0.0002 });
+  const base = res.perVariation.base;
+  const rec = res.records.find(r => r.variations.base);
+  const s = scoreSignal(rec, base, res.records, { knnK: 10 });
+  assert(s.score >= 5 && s.score <= 95, 'score bounded');
+  assert(Array.isArray(s.positives) && Array.isArray(s.failureRisks), 'arrays present');
+  assert(typeof s.explanation === 'string' && s.explanation.length > 50, 'explanation generated');
+});
+test('exports: CSV headers, row counts, winners/losers filters', () => {
+  const candles = generateSynthetic({ count: 4000, seed: 31 });
+  const res = runResearch(candles, { feeRate: 0.00045, slippage: 0.0002 });
+  const all = exportSignalsCsv(res.records);
+  const lines = all.trim().split('\n');
+  const nWithOutcome = res.records.filter(r => r.outcome).length;
+  assert(lines.length - 1 === nWithOutcome, `expected ${nWithOutcome} rows, got ${lines.length - 1}`);
+  const winners = exportSignalsCsv(res.records, { winnersOnly: true }).trim().split('\n').length - 1;
+  const losers = exportSignalsCsv(res.records, { losersOnly: true }).trim().split('\n').length - 1;
+  assert(winners + losers <= nWithOutcome, 'winners + losers ≤ total');
+  assert(exportBacktestCsv(res.perVariation).includes('variation,accounting'), 'backtest header');
+  assert(exportFeatureComparisonCsv(res.perVariation.base).includes('outcome_family'), 'feature comparison header');
+});
+
+console.log(`\n${'═'.repeat(46)}\n  ${passed} passed, ${failed} failed\n${'═'.repeat(46)}`);
+if (failed) { console.log('\nFailures:'); for (const f of failures) console.log(`  - ${f.name}: ${f.error.message}`); process.exit(1); }

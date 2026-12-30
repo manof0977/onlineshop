@@ -1,0 +1,12 @@
+{
+  "name": "btcusdt-ema20-reclaim-scanner",
+  "version": "1.0.0",
+  "description": "BTCUSDT 15m EMA20 Reclaim Scanner and Historical Research Engine. Research-driven, no fabricated statistics.",
+  "type": "module",
+  "scripts": {
+    "test": "node tools/run_tests.js",
+    "demo": "node tools/generate_demo.js",
+    "serve": "python3 -m http.server 8080"
+  },
+  "license": "MIT"
+}
