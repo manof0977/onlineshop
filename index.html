@@ -109,10 +109,7 @@
         </div>
         <div class="btn-col">
           <button id="btnFetchBinance" class="btn btn-primary">⬇ Fetch full history from Binance</button>
-          <div class="btn-split">
-            <button id="btnImportCsv" class="btn btn-ghost">Import CSV…</button>
-            <button id="btnImportJson" class="btn btn-ghost">Import JSON…</button>
-          </div>
+          <button id="btnImportCsv" class="btn btn-ghost">⬆ Import Binance data — ZIPs / CSVs / JSON… <span class="muted">(multi-select OK)</span></button>
           <button id="btnLoadSynthetic" class="btn btn-ghost">Load synthetic demo data <span class="muted">(seeded, not real prices)</span></button>
           <div class="btn-split">
             <button id="btnResumeCache" class="btn btn-ghost">Resume saved dataset</button>
@@ -120,7 +117,7 @@
           </div>
         </div>
         <div id="fetchProgress" class="progress hidden"><div id="fetchProgressBar" class="progress-bar"></div><div id="fetchProgressText" class="progress-text">Starting…</div></div>
-        <p class="micro muted" id="dsHint">Live scanning and research both run on the loaded dataset. Full history since Sep 2019 is ~250k candles (≈150 API calls, a few minutes).</p>
+        <p class="micro muted" id="dsHint"><b>Geo-blocked by Binance?</b> Grab the monthly bulk archives instead — <a href="https://data.binance.vision/?prefix=data/futures/um/monthly/klines/BTCUSDT/15m/" target="_blank" rel="noreferrer" style="color:var(--blue)">data.binance.vision → BTCUSDT 15m monthly</a> — download all <code>.zip</code> files, then click Import and select them all at once. They merge automatically (sorted, deduped) in your browser.</p>
       </div>
     </div>
   </div>
@@ -412,7 +409,8 @@
     <div class="method-block"><h2>5 · Data, caching, reproducibility</h2>
       <ul>
         <li><b>Source</b>: Binance USDⓈ-M perpetual BTCUSDT 15m klines via the public REST API (client-side, keyless). Full history since Sep 2019 ≈ 250,000 candles.</li>
-        <li><b>Alternative bulk path</b>: <a href="https://data.binance.vision" target="_blank" rel="noreferrer">data.binance.vision</a> monthly CSVs, imported via the CSV importer (columns auto-detected, ms/µs timestamps auto-detected). Use this if Binance is unreachable from your region or you want the the archival dataset.</li>
+        <li><b>Bulk ZIP path (works around geo-blocks)</b>: download the monthly <code>BTCUSDT-15m-YYYY-MM.zip</code> archives from <a href="https://data.binance.vision/?prefix=data/futures/um/monthly/klines/BTCUSDT/15m/" target="_blank" rel="noreferrer">data.binance.vision</a> — no account, no key — then Import and select <b>all</b> of them at once. The app unzips them in your browser (no server, no manual extraction), concatenates, sorts and dedupes automatically. Individual .csv and .json exports are also accepted, multi-select too.</li>
+        <li><b>Why the API button can fail</b>: Binance returns HTTP 451 for restricted regions. The bulk archive at data.binance.vision generally remains reachable from the same connection.</li>
         <li><b>Caching</b>: datasets and analysis summaries persist in your browser (IndexedDB) and can be resumed or cleared at any time. Nothing is uploaded anywhere.</li>
         <li><b>Determinism</b>: the engine is pure functions over the candle series. The same dataset always produces byte-identical signal records — verified by automated tests (<code>npm test</code>), including a two-run equality check.</li>
         <li><b>Synthetic demo</b>: a seeded random-walk dataset with regime switching is bundled for evaluation. It is labeled synthetic everywhere and must never be confused with real price history.</li>
@@ -449,8 +447,7 @@
 <div id="drawerScrim" class="scrim"></div>
 
 <div id="toast" class="toast"></div>
-<input type="file" id="fileCsv" accept=".csv,text/csv" hidden />
-<input type="file" id="fileJson" accept=".json,application/json" hidden />
+<input type="file" id="fileCsv" accept=".csv,.zip,.json,text/csv,application/json,application/zip" multiple hidden />
 
 <script type="module" src="js/app/main.js"></script>
 </body>

@@ -62,7 +62,7 @@ start.bat
 **Notes for Windows:**
 - Windows SmartScreen may warn about an unsigned `.bat` — click *More info → Run anyway* (or open `start.bat` in Notepad and run it line by line). The file is 40 lines and does nothing except what is shown above.
 - The app itself is static files — you can also host `dist\EMA20-Reclaim-Terminal.html` anywhere static (GitHub Pages, any web server) and it will still work.
-- Live Binance data is fetched by **your browser** directly from `fapi.binance.com` (public, keyless). If that host is unreachable from your region, every feature except the 30-second price poll still works via CSV import from [data.binance.vision](https://data.binance.vision).
+- Live Binance data is fetched by **your browser** directly from `fapi.binance.com` (public, keyless). If that host is unreachable from your region, every feature except the 30-second price poll still works via the ZIP import path from [data.binance.vision](https://data.binance.vision/?prefix=data/futures/um/monthly/klines/BTCUSDT/15m/).
 
 ## Run it (developer mode, any OS)
 
@@ -81,7 +81,7 @@ Then open **http://localhost:8080**. To rebuild the standalone single-file build
 ### Getting data
 
 1. **One click**: *Fetch full history from Binance* (Market tab) — pages `fapi.binance.com/fapi/v1/klines` (public, keyless, CORS-enabled). ~250k candles since Sep 2019, a few minutes, with a progress bar. If Binance is geo-blocked for you, use option 2 — everything still works.
-2. **Bulk CSV**: download monthly BTCUSDT 15m archives from [data.binance.vision](https://data.binance.vision) and *Import CSV* — timestamps (ms/µs) and header rows are auto-detected.
+2. **Bulk ZIPs (works when the API is geo-blocked)**: grab the monthly `BTCUSDT-15m-YYYY-MM.zip` archives from [data.binance.vision → BTCUSDT 15m](https://data.binance.vision/?prefix=data/futures/um/monthly/klines/BTCUSDT/15m/), then *Import → select all the .zip files at once*. The app unzips them in your browser (no account, no key, no manual extraction), concatenates, sorts and dedupes automatically. Individual `.csv`/`.json` files also work, multi-select included.
 3. **Synthetic demo**: seeded random-walk dataset with regime switching, clearly labeled synthetic everywhere — for evaluating the UI/research workflow without downloading history. Never real prices.
 
 Datasets and analysis summaries cache in your browser (IndexedDB) and can be resumed or cleared anytime. Nothing is uploaded anywhere except requests to Binance's public API (initiated by your machine).

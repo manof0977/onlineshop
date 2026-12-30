@@ -8,6 +8,7 @@ import { runResearch, buildDataset, similarSetups } from '../js/engine/research.
 import { scoreSignal } from '../js/engine/scoring.js';
 import { exportSignalsCsv, exportBacktestCsv, exportFeatureComparisonCsv } from '../js/engine/exports.js';
 import { generateSynthetic } from '../js/engine/synthetic.js';
+import { unzipListEntries, unzipEntryText } from '../js/app/unzip.js';
 
 let passed = 0, failed = 0;
 const failures = [];
@@ -15,9 +16,12 @@ function test(name, fn) {
   try { fn(); passed++; console.log(`  ✓ ${name}`); }
   catch (e) { failed++; failures.push({ name, error: e }); console.log(`  ✗ ${name}\n      ${e.message}`); }
 }
-async function testAsync(name, fn) {
-  try { await fn(); passed++; console.log(`  ✓ ${name}`); }
-  catch (e) { failed++; failures.push({ name, error: e }); console.log(`  ✗ ${name}\n      ${e.message}`); }
+const asyncTests = [];
+function testAsync(name, fn) {
+  asyncTests.push((async () => {
+    try { await fn(); passed++; console.log(`  ✓ ${name}`); }
+    catch (e) { failed++; failures.push({ name, error: e }); console.log(`  ✗ ${name}\n      ${e.message}`); }
+  })());
 }
 function assert(cond, msg) { if (!cond) throw new Error(msg || 'assertion failed'); }
 function assertClose(a, b, tol, msg) { if (!Number.isFinite(a) || Math.abs(a - b) > tol) throw new Error(msg || `expected ${a} ≈ ${b} (±${tol})`); }
@@ -276,5 +280,69 @@ test('exports: CSV headers, row counts, winners/losers filters', () => {
   assert(exportFeatureComparisonCsv(res.perVariation.base).includes('outcome_family'), 'feature comparison header');
 });
 
+console.log('\n── unzip (ZIP archive reader) ───────────────');
+testAsync('unzipListEntries + unzipEntryText round-trip DEFLATE and STORE entries', async () => {
+  // Built inline so the test has zero fixture dependencies; CRC left 0 (reader ignores it)
+  const enc = new TextEncoder();
+  const deflateRaw = async (data) => {
+    const cs = new CompressionStream('deflate-raw');
+    const stream = new Blob([data]).stream().pipeThrough(cs);
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  };
+  const entriesIn = [
+    { name: 'BTCUSDT-15m-2024-01.csv', text: 'open_time,open,high,low,close,volume\n1704067200000,100,105,95,102,10\n', deflate: true },
+    { name: 'BTCUSDT-15m-2024-02.csv', text: 'open_time,open,high,low,close,volume\n1706745600000,102,107,101,106,12\n', deflate: false },
+    { name: 'README.txt', text: 'not a csv — must be skipped by the importer logic', deflate: true },
+  ];
+  const parts = [];
+  const central = [];
+  let offset = 0;
+  for (const e of entriesIn) {
+    const nameBytes = enc.encode(e.name);
+    const raw = enc.encode(e.text);
+    const comp = e.deflate ? await deflateRaw(raw) : raw;
+    const method = e.deflate ? 8 : 0;
+    const local = new DataView(new ArrayBuffer(30));
+    local.setUint32(0, 0x04034b50, true); local.setUint16(4, 20, true); local.setUint16(8, method, true);
+    local.setUint32(14, 0, true); local.setUint32(18, comp.length, true); local.setUint32(22, raw.length, true);
+    local.setUint16(26, nameBytes.length, true); local.setUint16(28, 0, true);
+    parts.push(new Uint8Array(local.buffer), nameBytes, comp);
+    central.push({ nameBytes, method, compSize: comp.length, uncompSize: raw.length, localOffset: offset });
+    offset += 30 + nameBytes.length + comp.length;
+  }
+  const cdStart = offset;
+  for (const c of central) {
+    const cd = new DataView(new ArrayBuffer(46));
+    cd.setUint32(0, 0x02014b50, true); cd.setUint16(4, 20, true); cd.setUint16(6, 20, true); cd.setUint16(10, c.method, true);
+    cd.setUint32(20, c.compSize, true); cd.setUint32(24, c.uncompSize, true); cd.setUint16(28, c.nameBytes.length, true);
+    cd.setUint32(42, c.localOffset, true);
+    parts.push(new Uint8Array(cd.buffer), c.nameBytes);
+    offset += 46 + c.nameBytes.length;
+  }
+  const eocd = new DataView(new ArrayBuffer(22));
+  eocd.setUint32(0, 0x06054b50, true); eocd.setUint16(8, central.length, true); eocd.setUint16(10, central.length, true);
+  eocd.setUint32(12, offset - cdStart, true); eocd.setUint32(16, cdStart, true);
+  parts.push(new Uint8Array(eocd.buffer));
+  const zipBytes = new Uint8Array(offset + 22);
+  let p = 0;
+  for (const part of parts) { zipBytes.set(part, p); p += part.length; }
+
+  const entries = unzipListEntries(zipBytes.buffer);
+  assert(entries.length === 3, `expected 3 entries, got ${entries.length}`);
+  const csvs = [];
+  for (const e of entries) {
+    if (e.name.endsWith('.csv')) csvs.push({ name: e.name, text: await unzipEntryText(zipBytes.buffer, e) });
+  }
+  assert(csvs.length === 2, 'only CSV entries are kept');
+  assert(csvs.find(c => c.name.includes('2024-01')).text.includes('1704067200000'), 'deflated CSV round-trips');
+  assert(csvs.find(c => c.name.includes('2024-02')).text.includes('1706745600000'), 'stored CSV round-trips');
+});
+testAsync('unzipListEntries rejects non-ZIP data', async () => {
+  let threw = false;
+  try { unzipListEntries(new TextEncoder().encode('definitely not a zip file at all......................................').buffer); } catch { threw = true; }
+  assert(threw, 'expected an error for non-ZIP input');
+});
+
+await Promise.all(asyncTests);
 console.log(`\n${'═'.repeat(46)}\n  ${passed} passed, ${failed} failed\n${'═'.repeat(46)}`);
 if (failed) { console.log('\nFailures:'); for (const f of failures) console.log(`  - ${f.name}: ${f.error.message}`); process.exit(1); }

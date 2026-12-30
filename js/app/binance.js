@@ -82,11 +82,11 @@ export async function ping() {
 
 export function binanceVisionHelp() {
   return [
-    'Bulk CSV option (recommended for full history):',
-    '1. Open https://data.binance.vision/?prefix=data/futures/um/monthly/klines/BTCUSDT/15m/ in a browser',
-    '2. Download monthly ZIP files, extract the .csv, and combine them chronologically',
-    '3. Use "Import CSV" here — columns open_time,open,high,low,close,volume are detected automatically',
-    'Alternatively the app can page through the public REST API directly with the button above.',
-    `If fapi.binance.com is unreachable from your region, use the CSV route from ${VISION_NOTE}.`,
+    'Bulk ZIP route (recommended when Binance API is geo-blocked):',
+    '1. Open https://data.binance.vision/?prefix=data/futures/um/monthly/klines/BTCUSDT/15m/ in any browser',
+    '2. Download every monthly archive (BTCUSDT-15m-YYYY-MM.zip) — you do NOT need to extract them',
+    '3. Back in the app: Import → select all the .zip files at once — they are unzipped, merged, sorted and deduped in-browser',
+    'Individual .csv files and JSON exports work the same way (multi-select supported).',
+    `If fapi.binance.com shows HTTP 451 / geo-block, the ZIP route via ${VISION_NOTE} still works.`,
   ];
 }

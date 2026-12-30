@@ -6,6 +6,7 @@ import { validateCandles, parseCsv, parseJsonCandles } from '../engine/data.js';
 import { generateSynthetic } from '../engine/synthetic.js';
 import { findSignals } from '../engine/signals.js';
 import { fetchFullHistory, fetchPremiumIndex, ping } from './binance.js';
+import { readZipCsvs } from './unzip.js';
 import { getSignalRecords, invalidateRecords } from './records.js';
 import { getFrame, invalidateFrame, startScanning, stopScanning, pollOnce, refreshPriceOnly } from './scanner.js';
 import { CandleChart } from './chart.js';
@@ -86,9 +87,7 @@ async function pingBinance() {
 function wireDatasetControls() {
   $('#btnFetchBinance').addEventListener('click', fetchBinanceHistory);
   $('#btnImportCsv').addEventListener('click', () => $('#fileCsv').click());
-  $('#btnImportJson').addEventListener('click', () => $('#fileJson').click());
-  $('#fileCsv').addEventListener('change', (e) => importFile(e.target.files[0], 'csv'));
-  $('#fileJson').addEventListener('change', (e) => importFile(e.target.files[0], 'json'));
+  $('#fileCsv').addEventListener('change', (e) => importFiles(e.target.files));
   $('#btnLoadSynthetic').addEventListener('click', loadSynthetic);
   $('#btnResumeCache').addEventListener('click', resumeCache);
   $('#btnClearCache').addEventListener('click', async () => { await clearCachedData(); toast('Saved dataset and cached analysis cleared.', 'ok'); });
@@ -114,7 +113,10 @@ async function fetchBinanceHistory() {
     console.error(e);
     setBar(0, 'Failed.');
     prog.classList.add('hidden');
-    toast(`Binance fetch failed: ${e.message}. If fapi.binance.com is geo-blocked for you, use CSV import (page Methodology §5).`, 'error');
+    const geo = /451|geo|restricted|blocked|Forbidden/i.test(e.message ?? '');
+    toast(geo
+      ? 'Binance API is geo-blocked for your region. Use the bulk ZIP import instead: data.binance.vision → BTCUSDT 15m monthly → Import (multi-select the .zip files).'
+      : `Binance fetch failed: ${e.message}. If fapi.binance.com is geo-blocked for you, use the bulk ZIP import (Methodology §5).`, 'error');
   } finally { btn.disabled = false; }
 }
 function setBar(frac, text) {
@@ -122,17 +124,57 @@ function setBar(frac, text) {
   $('#fetchProgressText').textContent = text;
 }
 
-async function importFile(file, kind) {
-  if (!file) return;
+// Multi-file import: accepts monthly .zip archives from data.binance.vision, raw .csv files,
+// and .json exports — all can be selected at once; everything is merged, sorted, deduped.
+async function importFiles(fileList) {
+  const files = [...(fileList ?? [])];
+  if (!files.length) return;
+  const prog = $('#fetchProgress'), bar = $('#fetchProgressBar'), txt = $('#fetchProgressText');
+  prog.classList.remove('hidden');
+  const setBar = (f, t) => { bar.style.width = `${Math.round(f * 100)}%`; txt.textContent = t; };
+  setBar(0.02, `Reading ${files.length} file(s)…`);
   try {
-    const text = await file.text();
-    const raw = kind === 'csv' ? parseCsv(text) : parseJsonCandles(text);
-    if (raw.length < 500) { toast(`Only ${raw.length} valid candles found — need at least 500 for EMA200 context.`, 'error'); return; }
-    await finishLoad(raw, kind === 'csv' ? 'csv' : 'json');
+    let candles = [];
+    let csvCount = 0, zipCount = 0;
+    const rejected = [];
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      const name = file.name.toLowerCase();
+      setBar(0.05 + 0.8 * (i / files.length), `Parsing ${file.name} (${i + 1}/${files.length})…`);
+      try {
+        if (name.endsWith('.zip')) {
+          zipCount++;
+          const csvs = await readZipCsvs(file);
+          for (const c of csvs) { const parsed = parseCsv(c.text); csvCount++; candles.push(...parsed); }
+          if (!csvs.length) rejected.push(`${file.name}: no CSV inside`);
+        } else if (name.endsWith('.json')) {
+          const parsed = parseJsonCandles(await file.text());
+          csvCount++; candles.push(...parsed);
+        } else {
+          const parsed = parseCsv(await file.text());
+          csvCount++; candles.push(...parsed);
+        }
+      } catch (e) {
+        console.error('[import]', file.name, e);
+        rejected.push(`${file.name}: ${e.message}`);
+      }
+    }
+    if (candles.length < 500) {
+      prog.classList.add('hidden');
+      toast(`Only ${candles.length} valid candles across ${csvCount} file(s) — need ≥ 500. ${rejected[0] ?? ''}`, 'error');
+      return;
+    }
+    setBar(0.9, `Validating and merging ${candles.length.toLocaleString()} candles…`);
+    await finishLoad(candles, zipCount ? 'binance-csv' : 'csv');
+    setBar(1, `Imported ${candles.length.toLocaleString()} candles from ${csvCount} CSV payload(s) in ${zipCount} ZIP(s).`);
+    setTimeout(() => prog.classList.add('hidden'), 2500);
+    const extra = rejected.length ? ` ${rejected.length} file(s) rejected (see console).` : '';
+    toast(`Merged ${candles.length.toLocaleString()} candles from ${csvCount} file(s).${extra}`, rejected.length ? 'error' : 'ok');
   } catch (e) {
     console.error(e);
+    prog.classList.add('hidden');
     toast(`Import failed: ${e.message}`, 'error');
-  } finally { $('#fileCsv').value = ''; $('#fileJson').value = ''; }
+  } finally { $('#fileCsv').value = ''; }
 }
 
 function loadSynthetic() {
