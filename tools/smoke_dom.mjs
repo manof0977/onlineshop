@@ -189,6 +189,7 @@ try {
   const reportHtml = window.document.querySelector('#printReport')?.innerHTML ?? '';
   check('all-timeframes PDF report rendered + print invoked', printed === 1 && reportHtml.includes('Master summary') && reportHtml.includes('15m') && reportHtml.includes('1D') && reportHtml.includes('Disclaimers'), `print() calls=${printed}, html=${reportHtml.length}B`);
   check('report covers all five timeframe chapters', ['15m', '30m', '1H', '4H', '1D'].every(t => reportHtml.includes(`>${t}`)), 'chapters present');
+  check('FULL appendix (every finding dump) present for the researched TF', reportHtml.includes('Appendix A') && reportHtml.includes('Appendix B'), `html ${reportHtml.length}B`);
 } catch (e) { check('exports tab', false, e.message); }
 
 console.log('\n── scanner tab ──────────────────────────────');

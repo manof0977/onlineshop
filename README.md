@@ -88,6 +88,12 @@ Then open **http://localhost:8080**. To rebuild the standalone single-file build
 
 Datasets and analysis summaries cache in your browser (IndexedDB) and can be resumed or cleared anytime. Nothing is uploaded anywhere except requests to Binance's public API (initiated by your machine).
 
+### Export everything
+
+- **Exports tab → Research report (ALL timeframes, EVERYTHING → PDF)**: one print-ready A4 document — master cross-timeframe table, then per TF: outcome matrices for every variation × accounting × sample, 1R–5R win/loss/ambiguous/open counts, expectancy tables, per-year/per-regime for all variations, FDR findings summary, plus complete appendices (every tested feature × outcome family × variation; BASE walk-forward per-feature per fold). Print dialog → *Save as PDF*. Note: signal-level rows are the CSVs (`signals_all.csv` etc.), and train/validation expectancy is not computed by the engine (shown as —).
+- **Compact** variant (~10–15 pages) for reading; **current-timeframe FULL** for single-TF review.
+- Every CSV download carries your selected timeframe as a filename prefix.
+
 ### Verify the math
 
 ```bat

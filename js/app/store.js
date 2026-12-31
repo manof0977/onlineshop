@@ -119,7 +119,11 @@ export async function loadLiveSignals() {
   return tf === LEGACY_TF ? ((await idbGet('liveSignals', 'signals')) ?? []) : [];
 }
 
-// Slim, serializable subset of a runResearch() result for cached display
+// Serializable research summary for cached display + the complete PDF report.
+// Keeps the ENTIRE research output (all variations, all findings, all outcome
+// accountings/samples, full walk-forward folds) — only the signal-level
+// `records` array and kNN structures are excluded, because those are covered
+// by the CSV exports and would make the document unreadable.
 export function slimAnalysis(res) {
   const slimVar = (rep) => ({
     variationId: rep.variationId,
@@ -137,11 +141,13 @@ export function slimAnalysis(res) {
       train: f.train, validation: f.validation, test: f.test,
       verdict: f.verdict, overfit: f.overfit, overfitGap: f.overfitGap,
     })),
-    walkForward: rep.walkForward.map(w => ({ trainSize: w.trainSize, testSize: w.testSize, perFeatureCount: Object.keys(w.perFeature).length })),
+    walkForward: rep.walkForward, // full per-feature fold data — needed for the complete PDF appendix
+    families: rep.families ?? [],
   });
   return {
     generatedAt: res.generatedAt,
     runtimeMs: res.runtimeMs,
+    params: res.params ?? null,
     candleCount: res.candleCount,
     firstCandle: res.firstCandle,
     lastCandle: res.lastCandle,

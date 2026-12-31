@@ -364,3 +364,11 @@ button { font-family: inherit; }
   tr, img { page-break-inside: avoid; }
   @page { @bottom-center { content: "EMA20 Reclaim Research Report — page " counter(page) " of " counter(pages); font-size: 7pt; color: #777; } }
 }
+
+/* ── FULL PDF appendix tables ── */
+.report table.compact { font-size: 7pt; }
+.report table.appendix-table { font-size: 6.3pt; }
+.report table.appendix-table th, .report table.appendix-table td { padding: 2px 4px; }
+.report tr.row-strong { background: #eafaf0; }
+.report h3.sub { text-transform: none; letter-spacing: 0; font-size: 8.5pt; color: #555; margin: 8px 0 2px; }
+.report h2.appendix-var { page-break-before: always; border-bottom-color: #555; }
