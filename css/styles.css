@@ -349,3 +349,18 @@ button { font-family: inherit; }
 .tf-label { font-size: 9px; font-weight: 800; letter-spacing: 1.5px; color: var(--muted); }
 .tf-select { min-width: 58px; border-color: transparent; background: var(--panel-2); font-weight: 700; padding: 4px 6px; border-radius: 14px; cursor: pointer; }
 .tf-select:focus { border-color: var(--gold); }
+
+/* ── Print-only research report (Save as PDF) ── */
+#printReport { display: none; }
+@media print {
+  @page { size: A4; margin: 15mm 13mm; }
+  body { background: #fff !important; }
+  body > *:not(#printReport) { display: none !important; }
+  #printReport { display: block !important; }
+  .report { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .chapter, .toc, .disclaim { page-break-before: always; }
+  h1, h2, h3 { page-break-after: avoid; }
+  table { page-break-inside: auto; }
+  tr, img { page-break-inside: avoid; }
+  @page { @bottom-center { content: "EMA20 Reclaim Research Report — page " counter(page) " of " counter(pages); font-size: 7pt; color: #777; } }
+}

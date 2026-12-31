@@ -177,7 +177,18 @@ try {
   await flush(120);
   const btns = [...window.document.querySelectorAll('#exportGrid [data-export]')];
   const enabled = btns.filter(b => !b.disabled).length;
-  check('export buttons rendered & enabled after research', enabled >= 8, `${enabled}/${btns.length} enabled`);
+  check('export buttons rendered & enabled after research', enabled >= 10, `${enabled}/${btns.length} enabled`);
+  let printed = 0;
+  const prevPrint = window.print;
+  window.print = () => { printed++; };
+  const reportCard = [...window.document.querySelectorAll('#exportGrid .export-card')]
+    .find(c => /ALL timeframes/.test(c.querySelector('h3')?.textContent ?? ''));
+  reportCard?.querySelector('[data-export]')?.click();
+  await flush(200);
+  window.print = prevPrint;
+  const reportHtml = window.document.querySelector('#printReport')?.innerHTML ?? '';
+  check('all-timeframes PDF report rendered + print invoked', printed === 1 && reportHtml.includes('Master summary') && reportHtml.includes('15m') && reportHtml.includes('1D') && reportHtml.includes('Disclaimers'), `print() calls=${printed}, html=${reportHtml.length}B`);
+  check('report covers all five timeframe chapters', ['15m', '30m', '1H', '4H', '1D'].every(t => reportHtml.includes(`>${t}`)), 'chapters present');
 } catch (e) { check('exports tab', false, e.message); }
 
 console.log('\n── scanner tab ──────────────────────────────');

@@ -5,6 +5,7 @@ import { researchVariation } from '../engine/research.js';
 import { VARIATION_DEFS } from '../engine/signals.js';
 import { exportSignalsCsv, exportFeatureComparisonCsv, exportValidatedRulesCsv, exportBacktestCsv, exportOutcomeDistributionCsv, exportCombosCsv } from '../engine/exports.js';
 import { mean, median } from '../engine/stats.js';
+import { printResearchReport } from './report.js';
 
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => [...document.querySelectorAll(sel)];
@@ -318,6 +319,8 @@ export function renderExports() {
   const hasAnalysis = !!store.analysis;
   const hasCandles = store.dataset.candles.length > 0;
   const cards = [
+    { title: 'Research report — ALL timeframes → PDF', desc: 'One print-ready A4 document: cover with the master cross-timeframe table, then a full chapter per timeframe (15m/30m/1H/4H/1D): out-of-sample outcome table for all variations, by-year and by-regime breakdown, validated & failure rules (FDR), best feature pairs, walk-forward, disclaimers. Chapters with no saved research show setup instructions instead. Tip: run research on each TF once — results are cached and included automatically.', btn: 'Print report (Save as PDF)', fn: () => printResearchReport({ allTimeframes: true }), enabled: true },
+    { title: 'Research report — current timeframe only → PDF', desc: 'Same all-in-one layout, but only the selected TF chapter. Useful right after a research run in this session.', btn: 'Print report (Save as PDF)', fn: () => printResearchReport({ allTimeframes: false }), enabled: true },
     { title: 'All signals — CSV', desc: 'Every detected BASE signal with OHLC, EMA20, entry, stop, all 1R–5R targets, per-target resolution, MFE/MAE, key features.', btn: 'Download', fn: () => downloadCsv(`${store.dataset.interval}_signals_all.csv`, exportSignalsCsv(recordsForExport())), enabled: hasCandles },
     { title: 'Winning signals — CSV', desc: 'Signals that reached 2R before the stop (accounting: stop-first and ambiguity → not winners).', btn: 'Download', fn: () => downloadCsv(`${store.dataset.interval}_signals_winners.csv`, exportSignalsCsv(recordsForExport(), { winnersOnly: true })), enabled: hasCandles },
     { title: 'Losing signals — CSV', desc: 'Signals stopped at/below 1R before reaching it. Study these — failure anatomy is the edge.', btn: 'Download', fn: () => downloadCsv(`${store.dataset.interval}_signals_losers.csv`, exportSignalsCsv(recordsForExport(), { losersOnly: true })), enabled: hasCandles },
@@ -334,8 +337,9 @@ export function renderExports() {
     </div>`).join('');
   grid.querySelectorAll('[data-export]').forEach(btn => {
     btn.addEventListener('click', () => {
-      try { cards[+btn.dataset.export].fn(); }
-      catch (e) { console.error(e); toast(`Export failed: ${e.message}`, 'error'); }
+      Promise.resolve()
+        .then(() => cards[+btn.dataset.export].fn())
+        .catch(e => { console.error(e); toast(`Export failed: ${e.message}`, 'error'); });
     });
   });
 }

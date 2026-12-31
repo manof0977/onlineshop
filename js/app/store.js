@@ -105,8 +105,8 @@ export async function clearCachedData() {
   }
 }
 export async function saveAnalysisSummary(summary) { await idbSet('analysis', tfKey('summary'), summary); }
-export async function loadAnalysisSummary() {
-  const tf = store.dataset?.interval ?? '15m';
+export async function loadAnalysisSummary(interval = null) {
+  const tf = interval ?? store.dataset?.interval ?? '15m';
   const namespaced = await idbGet('analysis', tfKey('summary', tf));
   if (namespaced) return namespaced;
   return tf === LEGACY_TF ? ((await idbGet('analysis', 'summary')) ?? null) : null;
