@@ -5,12 +5,10 @@
 const FAPI = 'https://fapi.binance.com';
 const VISION_BASE = 'https://data.binance.vision';
 const VISION_NOTE = 'https://data.binance.vision';
-import { parseCsv } from '../engine/data.js';
+import { parseCsv, INTERVAL_MS, tfDisplay } from '../engine/data.js';
 import { readZipArrayBuffer } from './unzip.js';
 
 export const SYMBOL = 'BTCUSDT';
-export const INTERVAL = '15m';
-const INTERVAL_MS = 900_000;
 const FULL_HISTORY_START = Date.UTC(2019, 8, 8); // BTCUSDT USDⓈ-M perpetual launch era (Sep 2019)
 
 async function fetchJson(url, { retries = 4, timeoutMs = 15000 } = {}) {
@@ -39,15 +37,16 @@ async function fetchJson(url, { retries = 4, timeoutMs = 15000 } = {}) {
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
 // Page through klines from startTime to now (or endTime). ~1500 candles per call.
-export async function fetchFullHistory({ onProgress, signal, maxCandles = null, startTime = null } = {}) {
+export async function fetchFullHistory({ interval = '15m', onProgress, signal, maxCandles = null, startTime = null } = {}) {
+  const step = INTERVAL_MS[interval] ?? INTERVAL_MS['15m'];
   const start = startTime ?? FULL_HISTORY_START;
   let cursor = start;
   const out = [];
   const now = Date.now();
-  const totalEst = Math.floor((now - start) / INTERVAL_MS);
+  const totalEst = Math.floor((now - start) / step);
   while (cursor < now) {
     if (signal?.aborted) throw new DOMException('Aborted by user', 'AbortError');
-    const url = `${FAPI}/fapi/v1/klines?symbol=${SYMBOL}&interval=${INTERVAL}&startTime=${cursor}&limit=1500`;
+    const url = `${FAPI}/fapi/v1/klines?symbol=${SYMBOL}&interval=${interval}&startTime=${cursor}&limit=1500`;
     const batch = await fetchJson(url);
     if (!Array.isArray(batch) || batch.length === 0) break;
     for (const k of batch) {
@@ -64,8 +63,8 @@ export async function fetchFullHistory({ onProgress, signal, maxCandles = null, 
 }
 
 // Single lightweight call used by the live scanner (last N klines)
-export async function fetchRecentKlines(limit = 3) {
-  const url = `${FAPI}/fapi/v1/klines?symbol=${SYMBOL}&interval=${INTERVAL}&limit=${limit}`;
+export async function fetchRecentKlines(limit = 3, interval = '15m') {
+  const url = `${FAPI}/fapi/v1/klines?symbol=${SYMBOL}&interval=${interval}&limit=${limit}`;
   const batch = await fetchJson(url, { retries: 3 });
   return batch.map(k => ({ t: +k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5], closeTime: +k[6], isFinal: +k[6] < Date.now() }));
 }
@@ -84,7 +83,7 @@ export async function ping() {
 }
 
 // ── In-app bulk download from Binance's public archive ─────────────────────
-// Downloads monthly BTCUSDT 15m kline ZIPs straight into the app (no API key).
+// Downloads monthly BTCUSDT kline ZIPs straight into the app (no API key), for one interval.
 // Uses a different Binance-operated host than the fapi REST API, which is the
 // correct path when the API is geo-blocked. Falls back to clear instructions
 // if the archive host is also unreachable from the user's network.
@@ -136,13 +135,14 @@ export async function fetchVisionArchive({ symbol = 'BTCUSDT', interval = '15m',
   return { candles, errors, okMonths: ok, skippedMonths: skipped, attemptedMonths: months.length };
 }
 
-export function binanceVisionHelp() {
+export function binanceVisionHelp(interval = '15m') {
+  const tf = tfDisplay(interval);
   return [
     'Bulk ZIP route (recommended when Binance API is geo-blocked):',
-    '1. Open https://data.binance.vision/?prefix=data/futures/um/monthly/klines/BTCUSDT/15m/ in any browser',
-    '2. Download every monthly archive (BTCUSDT-15m-YYYY-MM.zip) — you do NOT need to extract them',
+    `1. Open https://data.binance.vision/?prefix=data/futures/um/monthly/klines/BTCUSDT/${interval}/ in any browser`,
+    `2. Download every monthly archive (BTCUSDT-${interval}-YYYY-MM.zip) — you do NOT need to extract them`,
     '3. Back in the app: Import → select all the .zip files at once — they are unzipped, merged, sorted and deduped in-browser',
     'Individual .csv files and JSON exports work the same way (multi-select supported).',
-    `If fapi.binance.com shows HTTP 451 / geo-block, the ZIP route via ${VISION_NOTE} still works.`,
+    `If fapi.binance.com shows HTTP 451 / geo-block, the ZIP route via ${VISION_NOTE} (${tf}) still works.`,
   ];
 }

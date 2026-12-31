@@ -1,5 +1,7 @@
 // app/store.js — application state + IndexedDB persistence (save & resume across sessions)
 
+import { TIMEFRAMES } from '../engine/data.js';
+
 export const store = {
   dataset: { candles: [], source: 'none', symbol: 'BTCUSDT', interval: '15m', fetchedAt: null, validation: null },
   analysis: null,          // full runResearch() result (in-memory)
@@ -72,16 +74,22 @@ async function idbDelete(storeName, key) {
   });
 }
 
+// Cache keys are namespaced per timeframe so different intervals never mix.
+// Legacy (pre-timeframe) keys are read as a fallback for 15m only.
+const tfKey = (base, tf) => `${base}:${tf ?? store.dataset?.interval ?? '15m'}`;
+const LEGACY_TF = '15m';
+
 export async function saveDatasetToCache() {
   const d = store.dataset;
   if (!d.candles.length) return false;
   // Store a compact typed representation to keep IDB small
   const packed = d.candles.map(c => [c.t, c.o, c.h, c.l, c.c, c.v]);
-  await idbSet('dataset', 'candles', { packed, meta: { source: d.source, symbol: d.symbol, interval: d.interval, fetchedAt: d.fetchedAt, savedAt: Date.now(), count: d.candles.length, validation: d.validation } });
+  await idbSet('dataset', tfKey('candles', d.interval), { packed, meta: { source: d.source, symbol: d.symbol, interval: d.interval, fetchedAt: d.fetchedAt, savedAt: Date.now(), count: d.candles.length, validation: d.validation } });
   return true;
 }
-export async function loadDatasetFromCache() {
-  const raw = await idbGet('dataset', 'candles');
+export async function loadDatasetFromCache(interval = '15m') {
+  let raw = await idbGet('dataset', tfKey('candles', interval));
+  if (!raw && interval === LEGACY_TF) raw = await idbGet('dataset', 'candles'); // legacy fallback
   if (!raw) return null;
   const candles = raw.packed.map(([t, o, h, l, c, v]) => ({ t, o, h, l, c, v }));
   return { candles, meta: raw.meta };
@@ -90,11 +98,26 @@ export async function clearCachedData() {
   await idbDelete('dataset', 'candles');
   await idbDelete('analysis', 'summary');
   await idbDelete('liveSignals', 'signals');
+  for (const tf of TIMEFRAMES) {
+    await idbDelete('dataset', tfKey('candles', tf));
+    await idbDelete('analysis', tfKey('summary', tf));
+    await idbDelete('liveSignals', tfKey('signals', tf));
+  }
 }
-export async function saveAnalysisSummary(summary) { await idbSet('analysis', 'summary', summary); }
-export async function loadAnalysisSummary() { return idbGet('analysis', 'summary'); }
-export async function saveLiveSignals(signals) { await idbSet('liveSignals', 'signals', signals); }
-export async function loadLiveSignals() { return idbGet('liveSignals', 'signals') ?? []; }
+export async function saveAnalysisSummary(summary) { await idbSet('analysis', tfKey('summary'), summary); }
+export async function loadAnalysisSummary() {
+  const tf = store.dataset?.interval ?? '15m';
+  const namespaced = await idbGet('analysis', tfKey('summary', tf));
+  if (namespaced) return namespaced;
+  return tf === LEGACY_TF ? ((await idbGet('analysis', 'summary')) ?? null) : null;
+}
+export async function saveLiveSignals(signals) { await idbSet('liveSignals', tfKey('signals'), signals); }
+export async function loadLiveSignals() {
+  const tf = store.dataset?.interval ?? '15m';
+  const namespaced = await idbGet('liveSignals', tfKey('signals', tf));
+  if (namespaced) return namespaced;
+  return tf === LEGACY_TF ? ((await idbGet('liveSignals', 'signals')) ?? []) : [];
+}
 
 // Slim, serializable subset of a runResearch() result for cached display
 export function slimAnalysis(res) {

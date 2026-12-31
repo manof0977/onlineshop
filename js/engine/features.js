@@ -26,8 +26,9 @@ export function computeDerived(candles) {
   return { range, body, absBody, bodyRatio, upperWick, lowerWick, upperWickRatio, lowerWickRatio, closePos, openPos };
 }
 
-// Precompute higher-timeframe context (1H / 4H) aligned to base (15m) indices.
+// Precompute higher-timeframe context aligned to base-interval indices.
 // Uses only HTF candles complete at the base signal close — no lookahead.
+// Keys are `${minutes}m`; frame selection lives in HTF_MINUTES (engine/data.js).
 export function computeHtf(candles, intervalMs = 900_000, htfMinutes = [60, 240]) {
   const out = {};
   for (const mins of htfMinutes) {
@@ -219,8 +220,9 @@ export function signalFeatures(candles, ind, der, i, htf = null) {
   const ema50Rising = Number.isFinite(f.ema50Slope5) && f.ema50Slope5 > 0;
   const ema50Falling = Number.isFinite(f.ema50Slope5) && f.ema50Slope5 < 0;
   f.regime = (f.aboveEma50 && ema50Rising) ? 'bull' : (!f.aboveEma50 && ema50Falling) ? 'bear' : 'sideways';
-  f.htf1hTrend = htfTrendAt(htf && htf['60m'], i);
-  f.htf4hTrend = htfTrendAt(htf && htf['240m'], i);
+  const htfKeys = htf ? Object.keys(htf).map(k => [parseInt(k, 10), k]).sort((a, b) => a[0] - b[0]).map(([, k]) => k) : [];
+  f.htfFastTrend = htfTrendAt(htf && htf[htfKeys[0]], i);
+  f.htfSlowTrend = htfTrendAt(htf && htf[htfKeys[1]], i); // 'unknown' when only one frame exists
 
   return f;
 }
@@ -328,3 +330,6 @@ export const FEATURE_REGISTRY = [
 ];
 
 export const FEATURE_LABELS = Object.fromEntries(FEATURE_REGISTRY.map(([k, label]) => [k, label]));
+// Drawer-only context labels (intentionally not part of the research registry)
+FEATURE_LABELS.htfFastTrend = 'HTF fast-frame trend';
+FEATURE_LABELS.htfSlowTrend = 'HTF slow-frame trend';

@@ -1,9 +1,10 @@
-// app/scanner.js — live 15m reclaim scanner state machine
+// app/scanner.js — live reclaim scanner state machine (any supported timeframe)
 // Honesty rules: a signal is ONLY confirmed on a CLOSED candle. While the candle is forming
 // we show "RECLAIM FORMING" with no entry. On close, the signal is built, scored against the
 // user's research, and tracked as a SIMULATED trade at the next candle's open.
 
 import { store, emit, saveLiveSignals } from './store.js';
+import { INTERVAL_MS, htfMinutesFor, tfDisplay } from '../engine/data.js';
 import { fetchRecentKlines, fetchPremiumIndex, fetch24hrTicker } from './binance.js';
 import { computeIndicators } from '../engine/indicators.js';
 import { computeDerived, computeHtf } from '../engine/features.js';
@@ -49,7 +50,7 @@ export async function refreshPriceOnly() {
 async function syncDatasetWithBinance() {
   const d = store.dataset;
   if (!d.candles.length) return false;
-  const recent = await fetchRecentKlines(3);
+  const recent = await fetchRecentKlines(3, d.interval ?? '15m');
   const lastKnown = d.candles[d.candles.length - 1].t;
   const closed = recent.filter(k => k.isFinal && k.t > lastKnown);
   if (closed.length) {
@@ -77,7 +78,7 @@ export async function pollOnce() {
     const candles = d.candles;
     const { ind, der } = getFrame(candles);
     const n = candles.length;
-    const closed = await fetchRecentKlines(2);
+    const closed = await fetchRecentKlines(2, d.interval ?? '15m');
     const forming = closed.find(k => !k.isFinal) ?? null;
     const lastClosed = [...closed].reverse().find(k => k.isFinal) ?? null;
     s.forming = forming;
@@ -118,7 +119,7 @@ export async function pollOnce() {
         const already = s.liveSignals.find(x => x.time === candles[i].t);
         if (!already) {
           // Build full record. htf computed once and cached in frame
-          if (!frameCache.htf) frameCache.htf = computeHtf(candles, 900_000, [60, 240]);
+          if (!frameCache.htf) { const tf = d.interval ?? '15m'; frameCache.htf = computeHtf(candles, INTERVAL_MS[tf] ?? 900_000, htfMinutesFor(tf)); }
           signalRecord = buildSignalRecord(candles, ind, der, { index: i, time: candles[i].t, variations: v, hasEntry: false }, { feeRate: 0.00045, slippage: 0.0002 }, frameCache.htf);
           // Entry happens at the NEXT open — which is the forming candle's open (approximately, when detected promptly)
           signalRecord.entryEstimate = forming?.o ?? null;
@@ -217,7 +218,7 @@ export function startScanning() {
   const s = store.scanner;
   if (s.running) return;
   s.running = true;
-  log('Scanner started — polling Binance every 15s');
+  log(`Scanner started — polling Binance every 15s (${tfDisplay(store.dataset.interval)} candles)`);
   pollOnce();
   s.timer = setInterval(pollOnce, 15000);
   emit('scannerState', s.state);

@@ -217,6 +217,28 @@ try {
   check('dataset badge reflects archive source', /BINANCE-CSV/.test(window.document.querySelector('#datasetBadge')?.textContent ?? ''));
 } catch (e) { check('archive one-click download', false, e.message); }
 
+console.log('\n── timeframe switcher ─────────────────────');
+try {
+  const sel = window.document.querySelector('#tfSelect');
+  const brandOf = () => window.document.querySelector('.brand-sub')?.textContent ?? '';
+  sel.value = '4h';
+  sel.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await flush(120);
+  check('switch to 4H updates brand labels', /4H/.test(brandOf()), brandOf().trim());
+  check('switch to 4H resets dataset to empty state', /NO DATASET · 4H/.test(window.document.querySelector('#datasetBadge')?.textContent ?? ''), window.document.querySelector('#datasetBadge')?.textContent);
+  const stored4h = (() => { try { return window.localStorage.getItem('ema20.timeframe'); } catch { return 'opaque-origin'; } })();
+  check('timeframe persisted to localStorage (or unavailable by design on file://)', stored4h === '4h' || stored4h === 'opaque-origin', stored4h);
+  sel.value = '1d';
+  sel.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await flush(120);
+  check('switch to 1D updates labels + badge', /1D/.test(brandOf()) && /NO DATASET · 1D/.test(window.document.querySelector('#datasetBadge')?.textContent ?? ''), brandOf().trim());
+  sel.value = '15m';
+  sel.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await flush(120);
+  const storedBack = (() => { try { return window.localStorage.getItem('ema20.timeframe'); } catch { return 'opaque-origin'; } })();
+  check('switch back to 15m restores labels', /15m/.test(brandOf()) && (storedBack === '15m' || storedBack === 'opaque-origin'), brandOf().trim());
+} catch (e) { check('timeframe switcher', false, e.message); }
+
 console.log('\n── console errors captured ──────────────────');
 const fatal = consoleErrors.filter(e => !/getContext|canvas|Could not parse CSS|not implemented/i.test(e));
 check('no fatal console errors', fatal.length === 0, fatal.slice(0, 3).join(' | '));

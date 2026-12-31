@@ -1,10 +1,10 @@
 @echo off
 setlocal EnableExtensions
-title EMA20 Reclaim Terminal - BTCUSDT 15m
+title EMA20 Reclaim Terminal - BTCUSDT
 cd /d "%~dp0"
 
 echo ==============================================
-echo   EMA20 Reclaim - BTCUSDT 15m Research Terminal
+echo   EMA20 Reclaim - BTCUSDT Research Terminal
 echo ==============================================
 echo.
 

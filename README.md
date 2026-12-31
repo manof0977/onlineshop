@@ -1,10 +1,10 @@
-# EMA20 Reclaim · BTCUSDT 15m Research Terminal
+# EMA20 Reclaim · BTCUSDT Research Terminal (15m / 30m / 1H / 4H / 1D)
 
-A standalone, professional-grade browser application that finds **bullish EMA20 reclaim setups** on BTCUSDT 15-minute perpetual candles — and, more importantly, **researches which price-action characteristics historically made those setups work or fail** — without inventing a single number.
+A standalone, professional-grade browser application that finds **bullish EMA20 reclaim setups** on BTCUSDT perpetual candles at any supported timeframe (**15m, 30m, 1H, 4H, 1D**) — and, more importantly, **researches which price-action characteristics historically made those setups work or fail** — without inventing a single number.
 
 Not a crossover indicator. Not a paid service. No API keys. No cloud backend. Runs on an ordinary Windows 10/11 machine with 8 GB RAM.
 
-![stack](https://img.shields.io/badge/stack-vanilla%20JS%20%2B%20Canvas-f0b90b) ![deps](https://img.shields.io/badge/runtime%20deps-zero-26a69a) ![tests](https://img.shields.io/badge/tests-28%20unit%20%2B%2019%20DOM%20smoke-26a69a)
+![stack](https://img.shields.io/badge/stack-vanilla%20JS%20%2B%20Canvas-f0b90b) ![deps](https://img.shields.io/badge/runtime%20deps-zero-26a69a) ![tests](https://img.shields.io/badge/tests-32%20unit%20%2B%2021%20DOM%20smoke-26a69a)
 
 ---
 
@@ -16,12 +16,12 @@ Not a crossover indicator. Not a paid service. No API keys. No cloud backend. Ru
 | 2 | Exact reclaim detection, next-candle entry, signal-low stop, 1R–5R outcomes on high/low, ambiguous-bar handling | `js/engine/signals.js` |
 | 3 | Candle anatomy + preceding-sequence + EMA-mechanics + context features (~90) | `js/engine/features.js` |
 | 4 | Feature discovery with 60/20/20 chronological split, Benjamini–Hochberg FDR, walk-forward folds, regime segmentation, in/out-of-sample reporting | `js/engine/research.js` |
-| 5 | Live 15m scanner with a strict state machine (never confirms before candle close) + simulated trade tracking | Scanner tab, `js/app/scanner.js` |
+| 5 | Live per-timeframe scanner with a strict state machine (never confirms before candle close) + simulated trade tracking | Scanner tab, `js/app/scanner.js` |
 | 6 | Evidence-based scoring with per-factor explanations + full CSV export suite | Signals tab / Research / Exports / Backtest |
 
 ### Exact setup definitions (locked, see Methodology tab)
 
-- **BASE (official)**: completed 15m candle with `open ≤ EMA20 < close`.
+- **BASE (official)**: completed candle (selected timeframe) with `open ≤ EMA20 < close`.
 - **V1** opens below, closes above · **V2** opens above, dips below, closes above · **V3** decisive close above (body ≥ 50%, close ≥ 60% of range) · **V4** close above after ≥ 3 consecutive closes below EMA20 — each variation is reported **separately**.
 - **Entry** = next candle open · **Stop** = signal candle low · **Risk** = entry − stop (never the full range) · **Targets** = entry + k·risk for k=1..5, touched on high/low.
 - If one bar brackets both stop and a target → **AMBIGUOUS**, never auto-counted as a win (excluded from headline rates; separately reported as losses).
@@ -62,7 +62,7 @@ start.bat
 **Notes for Windows:**
 - Windows SmartScreen may warn about an unsigned `.bat` — click *More info → Run anyway* (or open `start.bat` in Notepad and run it line by line). The file is 40 lines and does nothing except what is shown above.
 - The app itself is static files — you can also host `dist\EMA20-Reclaim-Terminal.html` anywhere static (GitHub Pages, any web server) and it will still work.
-- Live Binance data is fetched by **your browser** directly from `fapi.binance.com` (public, keyless). If that host is unreachable from your region, every feature except the 30-second price poll still works via the ZIP import path from [data.binance.vision](https://data.binance.vision/?prefix=data/futures/um/monthly/klines/BTCUSDT/15m/).
+- Live Binance data is fetched by **your browser** directly from `fapi.binance.com` (public, keyless). If that host is unreachable from your region, every feature except the 30-second price poll still works via the ZIP import path from [data.binance.vision](https://data.binance.vision/?prefix=data/futures/um/monthly/klines/BTCUSDT/).
 
 ## Run it (developer mode, any OS)
 
@@ -80,9 +80,10 @@ Then open **http://localhost:8080**. To rebuild the standalone single-file build
 
 ### Getting data
 
-1. **One click (API)**: *Fetch full history from Binance API* — pages `fapi.binance.com/fapi/v1/klines` (public, keyless, CORS-enabled). ~250k candles since Sep 2019, a few minutes, with a progress bar.
+0. **Pick your timeframe**: the **TF** selector in the top bar (15m / 30m / 1H / 4H / 1D) applies to Fetch, the archive download, Import validation, the scanner, the chart and the research engine. Each timeframe keeps its own saved dataset and analysis cache.
+1. **One click (API)**: *Fetch full history from Binance API* — pages `fapi.binance.com/fapi/v1/klines` (public, keyless, CORS-enabled). Full history since Sep 2019 (≈250k candles at 15m, fewer at higher timeframes), a few minutes, with a progress bar.
    **Geo-blocked? Use the archive button instead**: *Download full history from Binance archive* (same tab) fetches the monthly ZIPs from `data.binance.vision` — Binance's public archive host, a different service than the API — and imports them automatically. This is the recommended route when the API returns HTTP 451.
-2. **Bulk ZIPs (works when the API is geo-blocked)**: grab the monthly `BTCUSDT-15m-YYYY-MM.zip` archives from [data.binance.vision → BTCUSDT 15m](https://data.binance.vision/?prefix=data/futures/um/monthly/klines/BTCUSDT/15m/), then *Import → select all the .zip files at once*. The app unzips them in your browser (no account, no key, no manual extraction), concatenates, sorts and dedupes automatically. Individual `.csv`/`.json` files also work, multi-select included.
+2. **Bulk ZIPs (works when the API is geo-blocked)**: grab the monthly `BTCUSDT-<interval>-YYYY-MM.zip` archives from [data.binance.vision → BTCUSDT](https://data.binance.vision/?prefix=data/futures/um/monthly/klines/BTCUSDT/) (pick the folder matching the selected TF) — then *Import → select all the .zip files at once*. The app unzips them in your browser (no account, no key, no manual extraction), concatenates, sorts and dedupes automatically. Individual `.csv`/`.json` files also work, multi-select included.
 3. **Synthetic demo**: seeded random-walk dataset with regime switching, clearly labeled synthetic everywhere — for evaluating the UI/research workflow without downloading history. Never real prices.
 
 Datasets and analysis summaries cache in your browser (IndexedDB) and can be resumed or cleared anytime. Nothing is uploaded anywhere except requests to Binance's public API (initiated by your machine).
@@ -90,8 +91,8 @@ Datasets and analysis summaries cache in your browser (IndexedDB) and can be res
 ### Verify the math
 
 ```bat
-npm test     # 28 engine unit tests (indicators, signals, outcomes, research determinism, exports)
-npm run smoke # 19 DOM-level checks (jsdom): boot → dataset → research → signals → exports
+npm test     # engine unit tests (indicators, signals, outcomes, research determinism, exports, archive downloader)
+npm run smoke # DOM-level checks (jsdom): boot → dataset → research → signals → exports → timeframe switching
 npm run serve # same as python -m http.server 8080
 ```
 

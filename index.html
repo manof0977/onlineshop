@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<meta name="description" content="BTCUSDT 15m EMA20 Reclaim Scanner and Historical Research Engine. Research-driven, no fabricated statistics." />
-<title>EMA20 Reclaim · BTCUSDT 15m Research Terminal</title>
+<meta name="description" content="BTCUSDT EMA20 Reclaim Scanner and Historical Research Engine (15m / 30m / 1H / 4H / 1D). Research-driven, no fabricated statistics." />
+<title>EMA20 Reclaim · BTCUSDT Research Terminal</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='88'>📈</text></svg>" />
 <link rel="stylesheet" href="css/styles.css" />
 </head>
@@ -16,10 +16,20 @@
     <div class="brand-mark">E20</div>
     <div class="brand-text">
       <div class="brand-title">EMA20 RECLAIM</div>
-      <div class="brand-sub">BTCUSDT · 15m · Research Terminal</div>
+      <div class="brand-sub">BTCUSDT · <span data-tf>15m</span> · Research Terminal</div>
     </div>
   </div>
   <div class="topbar-center">
+    <span class="tf-wrap" title="Timeframe — applies to Fetch, archive download, Import validation, the scanner and all research. Each timeframe keeps its own saved dataset.">
+      <label class="tf-label" for="tfSelect">TF</label>
+      <select id="tfSelect" class="input tf-select" aria-label="Timeframe">
+        <option value="15m" selected>15m</option>
+        <option value="30m">30m</option>
+        <option value="1h">1H</option>
+        <option value="4h">4H</option>
+        <option value="1d">1D</option>
+      </select>
+    </span>
     <span id="datasetBadge" class="badge badge-muted">NO DATASET</span>
     <span id="binanceStatus" class="badge badge-muted" title="Reachability of Binance public API from this browser">● BINANCE —</span>
   </div>
@@ -76,11 +86,11 @@
 <section id="tab-market" class="tab active">
   <div class="tab-head">
     <h1>Current Market</h1>
-    <p class="muted">Live snapshot of BTCUSDT perpetual on the 15-minute timeframe. Data: Binance public API, no key required.</p>
+    <p class="muted">Live snapshot of BTCUSDT perpetual on the <span data-tf>15m</span> timeframe. Data: Binance public API, no key required.</p>
   </div>
   <div class="market-grid">
     <div class="panel span2">
-      <div class="panel-title">BTCUSDT · 15m EMA20 Reclaim — Market State <span id="liveDot" class="live-dot" title="Live updates when scanner or price poll is active"></span></div>
+      <div class="panel-title">BTCUSDT · <span data-tf>15m</span> EMA20 Reclaim — Market State <span id="liveDot" class="live-dot" title="Live updates when scanner or price poll is active"></span></div>
       <div class="cards-row">
         <div class="stat-card accent-gold"><div class="stat-label">Mark Price</div><div id="mPrice" class="stat-value">—</div><div id="mPriceChg" class="stat-sub">—</div></div>
         <div class="stat-card"><div class="stat-label">EMA20</div><div id="mEma20" class="stat-value">—</div><div id="mEmaSlope" class="stat-sub">slope —</div></div>
@@ -118,7 +128,7 @@
           </div>
         </div>
         <div id="fetchProgress" class="progress hidden"><div id="fetchProgressBar" class="progress-bar"></div><div id="fetchProgressText" class="progress-text">Starting…</div></div>
-        <p class="micro muted" id="dsHint"><b>Geo-blocked by the API?</b> Prefer the one-click archive button above. If your network blocks that too, grab the monthly files manually from <a href="https://data.binance.vision/?prefix=data/futures/um/monthly/klines/BTCUSDT/15m/" target="_blank" rel="noreferrer" style="color:var(--blue)">data.binance.vision → BTCUSDT 15m</a> and Import them (multi-select). <a href="https://github.com/manof0977/onlineshop/archive/refs/heads/arena/e23653a9-onlineshop.zip" target="_blank" rel="noreferrer" style="color:var(--blue)">⬇ Download this whole app (ZIP)</a></p>
+        <p class="micro muted" id="dsHint"><b>Geo-blocked by the API?</b> Prefer the one-click archive button above. If your network blocks that too, grab the monthly files manually from <a id="dsHintVisionLink" href="https://data.binance.vision/?prefix=data/futures/um/monthly/klines/BTCUSDT/15m/" target="_blank" rel="noreferrer" style="color:var(--blue)">data.binance.vision → BTCUSDT <span data-tf>15m</span></a> and Import them (multi-select). <a href="https://github.com/manof0977/onlineshop/archive/refs/heads/arena/e23653a9-onlineshop.zip" target="_blank" rel="noreferrer" style="color:var(--blue)">⬇ Download this whole app (ZIP)</a></p>
       </div>
     </div>
   </div>
@@ -136,14 +146,14 @@
 <section id="tab-scanner" class="tab">
   <div class="tab-head">
     <h1>Live Scanner <span class="sim-tag">SIMULATED · NOT FINANCIAL ADVICE</span></h1>
-    <p class="muted">Polls Binance every 15s. Never confirms a signal before the 15m candle closes. Requires a loaded dataset for EMA20 accuracy.</p>
+    <p class="muted">Polls Binance every 15s. Never confirms a signal before the <span data-tf>15m</span> candle closes. Requires a loaded dataset for EMA20 accuracy.</p>
   </div>
   <div class="scanner-grid">
     <div class="panel scanner-status-panel">
       <div class="panel-title">Scanner Status</div>
       <div id="scannerStatePill" class="state-pill state-idle">IDLE — NOT SCANNING</div>
       <ol id="scannerSteps" class="steps">
-        <li data-step="watch"><i></i>Watching 15m candle close</li>
+        <li data-step="watch"><i></i>Watching <span data-tf>15m</span> candle close</li>
         <li data-step="forming"><i></i>Reclaim forming <em>(not confirmed)</em></li>
         <li data-step="confirmed"><i></i>Reclaim confirmed on candle close</li>
         <li data-step="entry"><i></i>Entry / stop / targets calculated</li>
@@ -157,7 +167,7 @@
       </div>
       <div id="scannerWarning" class="callout warn hidden"></div>
       <div class="panel-title" style="margin-top:14px">Scanner Log</div>
-      <div id="scannerLog" class="scanner-log"><div class="log-empty">No events yet. Start the scanner to watch the 15m close.</div></div>
+      <div id="scannerLog" class="scanner-log"><div class="log-empty">No events yet. Start the scanner to watch the <span data-tf>15m</span> close.</div></div>
     </div>
 
     <div class="panel">
@@ -195,7 +205,7 @@
   <div class="tab-head row">
     <div>
       <h1>Chart</h1>
-      <p class="muted">BTCUSDT 15m · EMA20 gold · EMA50 blue · EMA200 purple · ◆ = detected reclaim signal. Drag to pan, scroll to zoom, double-click to reset.</p>
+      <p class="muted">BTCUSDT <span data-tf>15m</span> · EMA20 gold · EMA50 blue · EMA200 purple · ◆ = detected reclaim signal. Drag to pan, scroll to zoom, double-click to reset.</p>
     </div>
     <div class="chart-toolbar">
       <div class="seg" id="rangeSeg">
@@ -267,7 +277,7 @@
     <div class="panel">
       <div class="panel-title">Outcome summary — <span id="resVarLabel"></span> <span id="resVarN" class="muted"></span></div>
       <div class="table-wrap"><table id="outcomeTable" class="table"></table></div>
-      <div class="micro muted">Reaches ≥kR also count toward 1R…(k−1)R (explicit). Ambiguous = stop and target printed in the same 15m bar; these are excluded here unless you switch accounting. "Stopped before 1R" = stopped at/below the 1R target without reaching it. Net expectancy includes both-side fees + slippage.</div>
+      <div class="micro muted">Reaches ≥kR also count toward 1R…(k−1)R (explicit). Ambiguous = stop and target printed in the same <span data-tf>15m</span> bar; these are excluded here unless you switch accounting. "Stopped before 1R" = stopped at/below the 1R target without reaching it. Net expectancy includes both-side fees + slippage.</div>
     </div>
     <div class="two-col">
       <div class="panel">
@@ -409,9 +419,9 @@
     </div>
     <div class="method-block"><h2>5 · Data, caching, reproducibility</h2>
       <ul>
-        <li><b>Source</b>: Binance USDⓈ-M perpetual BTCUSDT 15m klines via the public REST API (client-side, keyless). Full history since Sep 2019 ≈ 250,000 candles.</li>
-        <li><b>In-app archive download</b>: the "Download full history from Binance archive" button fetches all monthly <code>BTCUSDT-15m-YYYY-MM.zip</code> files from data.binance.vision directly in your browser, unzips, merges, sorts and dedupes them — the working path when the fapi REST API returns HTTP 451 (geo-block).</li>
-        <li><b>Bulk ZIP path (manual fallback)</b>: download the monthly archives from <a href="https://data.binance.vision/?prefix=data/futures/um/monthly/klines/BTCUSDT/15m/" target="_blank" rel="noreferrer">data.binance.vision</a> yourself — no account, no key — then Import and select <b>all</b> of them at once. Individual .csv and .json exports are also accepted, multi-select too.</li>
+        <li><b>Source</b>: Binance USDⓈ-M perpetual BTCUSDT klines at your selected timeframe (15m / 30m / 1H / 4H / 1D) via the public REST API (client-side, keyless). Full history since Sep 2019; candle counts scale with the timeframe (≈ 250k for 15m down to ≈ 26k for 1D).</li>
+        <li><b>In-app archive download</b>: the "Download full history from Binance archive" button fetches all monthly <code>BTCUSDT-<span data-tf>15m</span>-YYYY-MM.zip</code> files from data.binance.vision directly in your browser, unzips, merges, sorts and dedupes them — the working path when the fapi REST API returns HTTP 451 (geo-block).</li>
+        <li><b>Bulk ZIP path (manual fallback)</b>: download the monthly archives from <a href="https://data.binance.vision/?prefix=data/futures/um/monthly/klines/BTCUSDT/" target="_blank" rel="noreferrer">data.binance.vision</a> (pick the folder for your selected timeframe) yourself — no account, no key — then Import and select <b>all</b> of them at once. Individual .csv and .json exports are also accepted, multi-select too.</li>
         <li><b>Why the API button can fail</b>: Binance returns HTTP 451 for restricted regions. The bulk archive at data.binance.vision generally remains reachable from the same connection.</li>
         <li><b>Caching</b>: datasets and analysis summaries persist in your browser (IndexedDB) and can be resumed or cleared at any time. Nothing is uploaded anywhere.</li>
         <li><b>Determinism</b>: the engine is pure functions over the candle series. The same dataset always produces byte-identical signal records — verified by automated tests (<code>npm test</code>), including a two-run equality check.</li>
@@ -424,7 +434,7 @@
         <li>Not a prediction of profits. Crypto markets are non-stationary; relationships discovered on 2019–2026 data can decay. Re-run research after every major regime change.</li>
         <li>Feature discovery tests ~90 variables — even with FDR control, some labelled effects will be false positives. Demand that a rule show up validated <em>and</em> make economic sense before trusting it.</li>
         <li>Funding rates and open interest are not in the base dataset and are marked <em>research extensions</em>; they enter analysis only if you supply them.</li>
-        <li>Slippage model is a flat estimate per side; real fills on volatile 15m bars can be worse. Size positions accordingly.</li>
+        <li>Slippage model is a flat estimate per side; real fills on volatile <span data-tf>15m</span> bars can be worse. Size positions accordingly.</li>
       </ul>
       <p class="fineprint">Independent research software, not affiliated with or endorsed by Binance. BTCUSDT is a trademark of the exchange operator. Past performance is not indicative of future results. Risk of loss is real.</p>
     </div>

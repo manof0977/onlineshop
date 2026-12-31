@@ -79,7 +79,7 @@ const outcomeChip = (r) => {
 
 export function exportCurrentSignalsView() {
   const rows = filteredSignals();
-  downloadCsv('signals_view.csv', toCsvInline(rows));
+  downloadCsv(`${store.dataset.interval}_signals_view.csv`, toCsvInline(rows));
 }
 function toCsvInline(rows) {
   // reuse engine exporter scoped to the filtered rows
@@ -188,8 +188,8 @@ function renderDrawerBody(rec) {
     ${feat('recoveryFromLowPct', `+${fmtNum(f.recoveryFromLowPct, 2)}%`)}
     <h3>Market context</h3>
     ${feat('regime', (f.regime ?? '—').toUpperCase())}
-    ${feat('htf1hTrend', (f.htf1hTrend ?? '—').toUpperCase())}
-    ${feat('htf4hTrend', (f.htf4hTrend ?? '—').toUpperCase())}
+    ${feat('htfFastTrend', (f.htfFastTrend ?? '—').toUpperCase())}
+    ${feat('htfSlowTrend', (f.htfSlowTrend ?? '—').toUpperCase())}
     ${feat('rsi14', fmtNum(f.rsi14, 1))}
     ${feat('atrPct', `${fmtNum(f.atrPct, 2)}%`)}
     ${feat('adx14', fmtNum(f.adx14, 1))}

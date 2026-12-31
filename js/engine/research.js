@@ -6,21 +6,23 @@ import { FEATURE_REGISTRY } from './features.js';
 import { aggregateOutcomes, netExpectancy, buildSignalRecord, findSignals } from './signals.js';
 import { computeIndicators, atr } from './indicators.js';
 import { computeDerived, computeHtf } from './features.js';
+import { INTERVAL_MS, htfMinutesFor } from './data.js';
 import { mean, median, twoProportionZTest, benjaminiHochberg, wilsonInterval } from './stats.js';
 
 export const MIN_BUCKET_TRAIN = 20;
 export const MIN_BUCKET_VALID = 8;
 export const SPLIT = [0.6, 0.2, 0.2];
 
-export function prepareFrame(candles, { includeHtf = true } = {}) {
+export function prepareFrame(candles, { includeHtf = true, interval = '15m' } = {}) {
   const ind = computeIndicators(candles);
   const der = computeDerived(candles);
-  const htf = includeHtf ? computeHtf(candles, 900_000, [60, 240]) : null;
+  const htf = includeHtf ? computeHtf(candles, INTERVAL_MS[interval] ?? 900_000, htfMinutesFor(interval)) : null;
   return { ind, der, htf };
 }
 
-export function buildDataset(candles, params, { includeHtf = true, progress = null } = {}) {
-  const { ind, der, htf } = prepareFrame(candles, { includeHtf });
+export function buildDataset(candles, params, { includeHtf = true, interval = null, progress = null } = {}) {
+  const tf = interval ?? params?.interval ?? '15m';
+  const { ind, der, htf } = prepareFrame(candles, { includeHtf, interval: tf });
   const detections = findSignals(candles, ind, der, { minIndex: 200 });
   const records = [];
   for (let k = 0; k < detections.length; k++) {
@@ -292,7 +294,7 @@ export function researchVariation(records, variationId, params) {
 
 export function runResearch(candles, params) {
   const t0 = Date.now();
-  const records = buildDataset(candles, params, { includeHtf: true });
+  const records = buildDataset(candles, params, { includeHtf: true, interval: params?.interval ?? null });
   const variations = ['base', 'v1', 'v2', 'v3', 'v4'];
   const perVariation = {};
   for (const v of variations) perVariation[v] = researchVariation(records, v, params);

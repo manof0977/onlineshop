@@ -6,6 +6,28 @@ export const INTERVAL_MS = {
   '30m': 1_800_000, '1h': 3_600_000, '2h': 7_200_000, '4h': 14_400_000, '1d': 86_400_000,
 };
 
+// Timeframes offered in the terminal UI (USDⓈ-M perpetual, UTC-aligned)
+export const TIMEFRAMES = ['15m', '30m', '1h', '4h', '1d'];
+export const TF_DISPLAY = { '15m': '15m', '30m': '30m', '1h': '1H', '4h': '4H', '1d': '1D' };
+export const tfDisplay = (tf) => TF_DISPLAY[tf] ?? String(tf ?? '15m');
+
+// Higher-timeframe context frames per base interval (minutes, UTC-aligned).
+// HTF features are evaluated only on buckets CLOSED at the base signal close.
+export const HTF_MINUTES = {
+  '15m': [60, 240],   // 1H / 4H
+  '30m': [60, 240],   // 1H / 4H
+  '1h': [240, 1440],  // 4H / 1D
+  '4h': [1440, 10080],// 1D / 1W (weekly bucket anchored to epoch)
+  '1d': [10080],      // 1W
+};
+export function htfMinutesFor(interval) { return HTF_MINUTES[interval] ?? [60, 240]; }
+export function htfLabel(mins) {
+  if (mins % 10080 === 0) return `${mins / 10080}W`;
+  if (mins % 1440 === 0) return `${mins / 1440}D`;
+  if (mins % 60 === 0) return `${mins / 60}H`;
+  return `${mins}m`;
+}
+
 export function validateCandles(candles, interval = '15m') {
   const errors = [];
   const warnings = [];

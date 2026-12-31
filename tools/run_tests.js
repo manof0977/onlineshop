@@ -1,6 +1,6 @@
 // tools/run_tests.js — Node test runner (no external deps)
 import { ema, sma, stdev, rsi, atr, macd, adx, bollinger } from '../js/engine/indicators.js';
-import { validateCandles, parseCsv, parseJsonCandles, resampleToPeriod } from '../js/engine/data.js';
+import { validateCandles, parseCsv, parseJsonCandles, resampleToPeriod, INTERVAL_MS, TIMEFRAMES, TF_DISPLAY, htfMinutesFor, htfLabel } from '../js/engine/data.js';
 import { computeDerived } from '../js/engine/features.js';
 import { detectVariations, findSignals, simulateOutcome, aggregateOutcomes, buildSignalRecord } from '../js/engine/signals.js';
 import { computeIndicators } from '../js/engine/indicators.js';
@@ -19,10 +19,10 @@ function test(name, fn) {
 }
 const asyncTests = [];
 function testAsync(name, fn) {
-  asyncTests.push((async () => {
+  asyncTests.push(async () => {
     try { await fn(); passed++; console.log(`  ✓ ${name}`); }
     catch (e) { failed++; failures.push({ name, error: e }); console.log(`  ✗ ${name}\n      ${e.message}`); }
-  })());
+  });
 }
 function assert(cond, msg) { if (!cond) throw new Error(msg || 'assertion failed'); }
 function assertClose(a, b, tol, msg) { if (!Number.isFinite(a) || Math.abs(a - b) > tol) throw new Error(msg || `expected ${a} ≈ ${b} (±${tol})`); }
@@ -372,6 +372,38 @@ test('monthlyKlineUrl and listArchiveMonths build correct archive paths', () => 
   assert(months[0][0] === 2024 && months[0][1] === 11, 'starts at requested month');
   assert(months[months.length - 1][0] === new Date().getUTCFullYear(), 'ends at current year');
 });
+console.log('\n── timeframes ─────────────────────────────');
+test('timeframe registry: intervals, display labels, HTF mapping', () => {
+  assert(TIMEFRAMES.join() === '15m,30m,1h,4h,1d', 'TIMEFRAMES order');
+  assert(INTERVAL_MS['30m'] === 1_800_000 && INTERVAL_MS['4h'] === 14_400_000 && INTERVAL_MS['1d'] === 86_400_000, 'ms steps');
+  assert(TF_DISPLAY['1h'] === '1H' && TF_DISPLAY['4h'] === '4H' && TF_DISPLAY['1d'] === '1D', 'display labels');
+  assert(htfMinutesFor('15m').join() === '60,240', '15m HTF = 1H/4H');
+  assert(htfMinutesFor('30m').join() === '60,240', '30m HTF = 1H/4H');
+  assert(htfMinutesFor('1h').join() === '240,1440', '1H HTF = 4H/1D');
+  assert(htfMinutesFor('4h').join() === '1440,10080', '4H HTF = 1D/1W');
+  assert(htfMinutesFor('1d').join() === '10080', '1D HTF = 1W');
+  assert(htfLabel(60) === '1H' && htfLabel(1440) === '1D' && htfLabel(10080) === '1W' && htfLabel(30) === '30m', 'htfLabel');
+});
+test('monthlyKlineUrl builds per-timeframe archive paths', () => {
+  assert(monthlyKlineUrl('BTCUSDT', '1d', 2024, 1).endsWith('/klines/BTCUSDT/1d/BTCUSDT-1d-2024-01.zip'), '1d path');
+  assert(monthlyKlineUrl('BTCUSDT', '30m', 2024, 6).endsWith('/klines/BTCUSDT/30m/BTCUSDT-30m-2024-06.zip'), '30m path');
+  assert(monthlyKlineUrl('BTCUSDT', '4h', 2025, 12).endsWith('/4h/BTCUSDT-4h-2025-12.zip'), '4h path');
+  assert(monthlyKlineUrl('BTCUSDT', '1h', 2023, 3).endsWith('/1h/BTCUSDT-1h-2023-03.zip'), '1h path');
+});
+testAsync('fetchVisionArchive threads the requested interval into every archive URL', async () => {
+  const realFetch = globalThis.fetch;
+  const seen = [];
+  globalThis.fetch = async (url) => { seen.push(String(url)); return new Response('nf', { status: 404 }); };
+  try {
+    await fetchVisionArchive({ interval: '4h', delayMs: 0 });
+    throw new Error('expected zero-candle archive to throw');
+  } catch (e) {
+    assert(/no data/i.test(e.message), 'throws the zero-candle error with all months 404');
+    assert(seen.length > 50, 'months attempted');
+    assert(seen.every(u => u.includes('/4h/BTCUSDT-4h-')), 'every URL uses the requested interval');
+  } finally { globalThis.fetch = realFetch; }
+});
+
 testAsync('fetchVisionArchive merges OK months, skips 404s, collects errors', async () => {
   const realFetch = globalThis.fetch;
   const csvZip = makeStoredZip('BTCUSDT-15m-2024-01.csv', tinyCsv);
@@ -390,6 +422,6 @@ testAsync('fetchVisionArchive merges OK months, skips 404s, collects errors', as
   } finally { globalThis.fetch = realFetch; }
 });
 
-await Promise.all(asyncTests);
+for (const t of asyncTests) await t(); // sequential — async tests stub globalThis.fetch and must not interleave
 console.log(`\n${'═'.repeat(46)}\n  ${passed} passed, ${failed} failed\n${'═'.repeat(46)}`);
 if (failed) { console.log('\nFailures:'); for (const f of failures) console.log(`  - ${f.name}: ${f.error.message}`); process.exit(1); }

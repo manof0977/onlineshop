@@ -339,7 +339,13 @@ button { font-family: inherit; }
   .sidebar { display: none; }
   .content { padding: 12px; }
   .utc-clock { display: none; }
-  .topbar-center { display: none; }
+  .topbar-center .badge { display: none; }
 }
 .state-reject { background: #ff980014; color: #ffb74d; border-color: #ff980055; }
 .down-text { color: var(--down); }
+
+/* ── Timeframe selector (top bar) ── */
+.tf-wrap { display: inline-flex; align-items: center; gap: 6px; background: var(--panel); border: 1px solid var(--border); border-radius: 20px; padding: 3px 5px 3px 10px; }
+.tf-label { font-size: 9px; font-weight: 800; letter-spacing: 1.5px; color: var(--muted); }
+.tf-select { min-width: 58px; border-color: transparent; background: var(--panel-2); font-weight: 700; padding: 4px 6px; border-radius: 14px; cursor: pointer; }
+.tf-select:focus { border-color: var(--gold); }

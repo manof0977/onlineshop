@@ -2,7 +2,7 @@
 import {
   store, emit, on, fmtPrice, fmtNum, fmtTime, saveDatasetToCache, loadDatasetFromCache, clearCachedData,
 } from './store.js';
-import { validateCandles, parseCsv, parseJsonCandles } from '../engine/data.js';
+import { validateCandles, parseCsv, parseJsonCandles, TIMEFRAMES, INTERVAL_MS, tfDisplay } from '../engine/data.js';
 import { generateSynthetic } from '../engine/synthetic.js';
 import { findSignals } from '../engine/signals.js';
 import { fetchFullHistory, fetchPremiumIndex, ping, fetchVisionArchive } from './binance.js';
@@ -18,6 +18,15 @@ const $$ = (sel) => [...document.querySelectorAll(sel)];
 
 let chart = null;
 let priceTimer = null;
+
+// Selected timeframe — persisted across sessions; every data path keys off this.
+function loadTfPreference() {
+  try {
+    const tf = window.localStorage?.getItem('ema20.timeframe');
+    return TIMEFRAMES.includes(tf) ? tf : '15m';
+  } catch { return '15m'; }
+}
+let selectedTf = loadTfPreference();
 
 // ════════════════════════ BOOT ════════════════════════
 window.addEventListener('DOMContentLoaded', boot);
@@ -44,12 +53,13 @@ async function boot() {
   on('signalSelected', (rec) => { chart?.setSelected(rec); });
   // Attempt silent resume of the cached dataset
   try {
-    const cached = await loadDatasetFromCache();
+    const cached = await loadDatasetFromCache(selectedTf);
     if (cached?.candles?.length) {
-      setDataset(cached.candles, { source: cached.meta.source, validation: cached.meta.validation, silent: true });
+      setDataset(cached.candles, { source: cached.meta.source, validation: cached.meta.validation, silent: true, interval: cached.meta?.interval ?? selectedTf });
       toast(`Resumed saved dataset — ${cached.candles.length.toLocaleString()} candles (${cached.meta.source}).`, 'ok');
     }
   } catch (e) { console.warn('cache resume failed', e); }
+  applyTimeframeLabels(selectedTf);
   renderPrice();
   renderExports();
   refreshPriceOnly(); // one immediate live poll; timer keeps it fresh every 30s
@@ -85,6 +95,8 @@ async function pingBinance() {
 
 // ════════════════════════ DATASET MANAGEMENT ════════════════════════
 function wireDatasetControls() {
+  $('#tfSelect').value = selectedTf;
+  $('#tfSelect').addEventListener('change', (e) => setTimeframe(e.target.value));
   $('#btnFetchBinance').addEventListener('click', fetchBinanceHistory);
   $('#btnFetchVision').addEventListener('click', fetchVisionHistory);
   $('#btnImportCsv').addEventListener('click', () => $('#fileCsv').click());
@@ -92,6 +104,47 @@ function wireDatasetControls() {
   $('#btnLoadSynthetic').addEventListener('click', loadSynthetic);
   $('#btnResumeCache').addEventListener('click', resumeCache);
   $('#btnClearCache').addEventListener('click', async () => { await clearCachedData(); toast('Saved dataset and cached analysis cleared.', 'ok'); });
+}
+
+// Switch the whole terminal to another timeframe. Stops the scanner, clears the
+// in-memory dataset, and resumes this timeframe's cached dataset if one exists.
+async function setTimeframe(tf) {
+  if (!TIMEFRAMES.includes(tf)) return;
+  if (tf === selectedTf) return;
+  const display = tfDisplay(tf);
+  if (store.scanner.running) stopScanning();
+  selectedTf = tf;
+  try { window.localStorage?.setItem('ema20.timeframe', tf); } catch { /* file:// or blocked */ }
+  store.dataset = { candles: [], source: 'none', symbol: 'BTCUSDT', interval: tf, fetchedAt: null, validation: null };
+  store.analysis = null;
+  store.analysisSummary = null;
+  store.selectedSignalIdx = null;
+  invalidateFrame();
+  invalidateRecords();
+  applyTimeframeLabels(tf);
+  let resumed = false;
+  try {
+    const cached = await loadDatasetFromCache(tf);
+    if (cached?.candles?.length) {
+      setDataset(cached.candles, { source: cached.meta.source, validation: cached.meta.validation, silent: true, interval: tf });
+      toast(`Resumed saved ${display} dataset — ${cached.candles.length.toLocaleString()} candles (${cached.meta.source}).`, 'ok');
+      resumed = true;
+    }
+  } catch (e) { console.warn('cache resume failed', e); }
+  if (!resumed) {
+    refreshAfterDatasetLoad(true);
+    toast(`Switched to ${display} — no saved ${display} dataset yet. Fetch / download / import for this timeframe.`, 'ok');
+  }
+}
+
+function applyTimeframeLabels(tf) {
+  const disp = tfDisplay(tf);
+  $$('[data-tf]').forEach(el => { el.textContent = disp; });
+  document.title = `EMA20 Reclaim · BTCUSDT ${disp} Research Terminal`;
+  const sel = $('#tfSelect');
+  if (sel && sel.value !== tf) sel.value = tf;
+  const hintLink = $('#dsHintVisionLink');
+  if (hintLink) hintLink.href = `https://data.binance.vision/?prefix=data/futures/um/monthly/klines/BTCUSDT/${tf}/`;
 }
 
 async function fetchVisionHistory() {
@@ -102,6 +155,7 @@ async function fetchVisionHistory() {
   setBar(0.01, 'Contacting data.binance.vision — downloading monthly archives…');
   try {
     const { candles, errors, okMonths, skippedMonths, attemptedMonths } = await fetchVisionArchive({
+      interval: selectedTf,
       onProgress: ({ done, total, month, phase }) => {
         const frac = total ? done / total : 0;
         setBar(Math.min(0.97, frac), phase === 'fetching'
@@ -137,6 +191,7 @@ async function fetchBinanceHistory() {
   setBar(0, 'Contacting Binance fapi.binance.com…');
   try {
     const candles = await fetchFullHistory({
+      interval: selectedTf,
       onProgress: ({ fetched, totalEst, lastTime }) => {
         const frac = totalEst ? Math.min(0.98, fetched / totalEst) : 0.5;
         setBar(frac, `Fetched ${fetched.toLocaleString()} / ~${totalEst.toLocaleString()} candles · last ${new Date(lastTime).toISOString().slice(0, 16).replace('T', ' ')}`);
@@ -151,7 +206,7 @@ async function fetchBinanceHistory() {
     prog.classList.add('hidden');
     const geo = /451|geo|restricted|blocked|Forbidden/i.test(e.message ?? '');
     toast(geo
-      ? 'Binance API is geo-blocked for your region. Use the bulk ZIP import instead: data.binance.vision → BTCUSDT 15m monthly → Import (multi-select the .zip files).'
+      ? `Binance API is geo-blocked for your region. Use the archive button above, or download BTCUSDT ${tfDisplay(selectedTf)} monthly ZIPs from data.binance.vision and Import them (multi-select).`
       : `Binance fetch failed: ${e.message}. If fapi.binance.com is geo-blocked for you, use the bulk ZIP import (Methodology §5).`, 'error');
   } finally { btn.disabled = false; }
 }
@@ -214,29 +269,32 @@ async function importFiles(fileList) {
 }
 
 function loadSynthetic() {
-  const candles = generateSynthetic({ count: 26000, seed: 42 });
+  const synthCount = { '15m': 26000, '30m': 26000, '1h': 26000, '4h': 14000, '1d': 4500 }[selectedTf] ?? 26000;
+  const candles = generateSynthetic({ count: synthCount, seed: 42, intervalMs: INTERVAL_MS[selectedTf] ?? 900_000 });
   setDataset(candles, { source: 'synthetic', validation: { ok: true, errors: [], warnings: ['SYNTHETIC seeded random-walk data — not real market prices. For research evaluation only.'] } });
   toast('Synthetic demo dataset loaded — clearly labeled, NOT real prices.', 'ok');
 }
 
 async function resumeCache() {
   try {
-    const cached = await loadDatasetFromCache();
-    if (!cached?.candles?.length) { toast('No saved dataset found.', 'error'); return; }
-    setDataset(cached.candles, { source: cached.meta.source, validation: cached.meta.validation, silent: true });
-    toast(`Resumed saved dataset — ${cached.candles.length.toLocaleString()} candles.`, 'ok');
+    const cached = await loadDatasetFromCache(selectedTf);
+    if (!cached?.candles?.length) { toast(`No saved ${tfDisplay(selectedTf)} dataset found.`, 'error'); return; }
+    setDataset(cached.candles, { source: cached.meta.source, validation: cached.meta.validation, silent: true, interval: cached.meta?.interval ?? selectedTf });
+    toast(`Resumed saved ${tfDisplay(selectedTf)} dataset — ${cached.candles.length.toLocaleString()} candles.`, 'ok');
   } catch (e) { toast(`Resume failed: ${e.message}`, 'error'); }
 }
 
 async function finishLoad(rawCandles, source) {
-  const v = validateCandles(rawCandles, '15m');
+  const v = validateCandles(rawCandles, selectedTf);
   if (v.clean.length < 500) { toast(`Dataset rejected: ${v.errors[0] ?? 'too few valid candles'}`, 'error'); return; }
   setDataset(v.clean, { source, validation: v });
   try { await saveDatasetToCache(); } catch (e) { console.warn('cache save failed', e); }
 }
 
-function setDataset(candles, { source, validation, silent = false }) {
-  store.dataset = { candles, source, symbol: 'BTCUSDT', interval: '15m', fetchedAt: Date.now(), validation };
+function setDataset(candles, { source, validation, silent = false, interval = selectedTf }) {
+  selectedTf = interval;
+  store.dataset = { candles, source, symbol: 'BTCUSDT', interval, fetchedAt: Date.now(), validation };
+  applyTimeframeLabels(interval);
   store.analysis = null;
   store.selectedSignalIdx = null;
   invalidateFrame();
@@ -261,7 +319,7 @@ function renderDatasetPanel() {
   const n = d.candles.length;
   $('#dsCount').textContent = n.toLocaleString();
   $('#dsSourceBadge').textContent = d.source === 'none' ? '—' : d.source.toUpperCase();
-  $('#datasetBadge').textContent = n ? `${d.source.toUpperCase()} · ${n.toLocaleString()} CANDLES` : 'NO DATASET';
+  $('#datasetBadge').textContent = n ? `${d.source.toUpperCase()} · ${tfDisplay(d.interval).toUpperCase()} · ${n.toLocaleString()} CANDLES` : `NO DATASET · ${tfDisplay(d.interval).toUpperCase()}`;
   $('#datasetBadge').className = `badge ${n ? (d.source === 'synthetic' ? 'badge-warn' : 'badge-ok') : 'badge-muted'}`;
   if (n) {
     $('#dsCoverage').textContent = `${new Date(d.candles[0].t).toISOString().slice(0, 10)} → ${new Date(d.candles[n - 1].t).toISOString().slice(0, 10)}`;
@@ -454,7 +512,7 @@ function renderScannerLog() {
   const log = store.scanner.log;
   el.innerHTML = log.length
     ? log.map(l => `<div class="log-line"><span class="log-time">${l.t}</span>${l.msg}</div>`).join('')
-    : '<div class="log-empty">No events yet. Start the scanner to watch the 15m close.</div>';
+    : `<div class="log-empty">No events yet. Start the scanner to watch the ${tfDisplay(selectedTf)} close.</div>`;
 }
 
 function renderScannerUpdate(payload = {}) {
