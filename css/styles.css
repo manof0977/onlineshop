@@ -372,3 +372,11 @@ button { font-family: inherit; }
 .report tr.row-strong { background: #eafaf0; }
 .report h3.sub { text-transform: none; letter-spacing: 0; font-size: 8.5pt; color: #555; margin: 8px 0 2px; }
 .report h2.appendix-var { page-break-before: always; border-bottom-color: #555; }
+
+/* MTF study tab */
+.mtf-availability { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin-top: 6px; }
+.mtf-tf-cell { background: var(--panel-2); border: 1px solid var(--border-soft); border-radius: 8px; padding: 9px 11px; display: flex; flex-direction: column; gap: 3px; }
+.mtf-tf-cell b { font-size: 14px; color: #f5f6f8; }
+.mtf-tf-cell span { font-size: 10.5px; line-height: 1.4; word-break: break-word; }
+.ok-text { color: #2ebd85; font-size: 12px; }
+.hidden { display: none !important; }

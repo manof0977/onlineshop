@@ -192,6 +192,30 @@ try {
   check('FULL appendix (every finding dump) present for the researched TF', reportHtml.includes('Appendix A') && reportHtml.includes('Appendix B'), `html ${reportHtml.length}B`);
 } catch (e) { check('exports tab', false, e.message); }
 
+console.log('\n── mtf study tab ────────────────────────────');
+try {
+  window.document.querySelector('[data-tab="mtf"]').click();
+  await flush(150);
+  check('mtf tab switched', window.document.querySelector('#tab-mtf')?.classList.contains('active'));
+  window.document.querySelector('#btnMtfCheck').click();
+  await flush(300);
+  const cells = window.document.querySelectorAll('#mtfAvailability .mtf-tf-cell');
+  check('availability grid renders all five timeframes', cells.length === 5, `${cells.length} cells`);
+  window.document.querySelector('#btnMtfRun').click();
+  let mtfWaited = 0;
+  while (mtfWaited < 150_000 && window.document.querySelector('#mtfResults.hidden')) { await sleep(300); mtfWaited += 300; }
+  await flush(200);
+  check('mtf research completes on the loaded dataset', !window.document.querySelector('#mtfResults.hidden'), `${(mtfWaited / 1000).toFixed(1)}s`);
+  const cmpRows = window.document.querySelectorAll('#mtfComparisonTable tbody tr');
+  check('baseline-vs-MTF comparison table populated', cmpRows.length >= 2, `${cmpRows.length} signal timeframes compared`);
+  const exportBtns = window.document.querySelectorAll('#mtfExportGrid [data-mtf-file]');
+  check('nine mtf_ema20_* downloads rendered', exportBtns.length === 9, `${exportBtns.length} buttons`);
+  check('synthetic warning surfaced for demo data', !window.document.querySelector('#mtfSyntheticWarn.hidden'));
+  exportBtns[0]?.click();
+  await flush(120);
+  check('download click does not throw', true);
+} catch (e) { check('mtf study tab', false, e.message); }
+
 console.log('\n── scanner tab ──────────────────────────────');
 try {
   window.document.querySelector('[data-tab="scanner"]').click();

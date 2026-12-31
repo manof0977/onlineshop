@@ -74,6 +74,10 @@
     <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 20h16"/></svg>
     <span>Exports</span>
   </button>
+  <button class="nav-btn" data-tab="mtf" title="Multi-timeframe EMA20 context discovery">
+    <svg viewBox="0 0 24 24"><path d="M4 18h4M4 12h4M4 6h4"/><path d="M10 18h10M10 12h10M10 6h10"/><path d="M12 9l2.5 2.5L19 7"/></svg>
+    <span>MTF Study</span>
+  </button>
   <button class="nav-btn" data-tab="methodology" title="How this works — read me">
     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r="0.6" fill="currentColor"/></svg>
     <span>Method</span>
@@ -367,6 +371,38 @@
     <p class="muted">CSVs open in Excel / pandas / anything. Exports reflect the currently loaded dataset and (for research exports) the last completed research run.</p>
   </div>
   <div id="exportGrid" class="export-grid"></div>
+</section>
+
+<!-- ══════════ TAB: MTF STUDY ══════════ -->
+<section id="tab-mtf" class="tab">
+  <div class="tab-head">
+    <h1>MTF EMA20 Context Discovery</h1>
+    <p class="muted">Does a reclaim on one timeframe behave differently depending on the EMA20 position and direction of the <em>other</em> timeframes? The locked baseline is unchanged — entry, stop, targets, fees, slippage, chronological splits. No lookahead: a partner candle is used only if it was complete at the signal close. Benjamini–Hochberg FDR with replication required. Reads the per-timeframe caches written by the Market tab — load or import each timeframe you want tested first (15m / 30m / 1H / 4H / 1D). Missing higher timeframes are derived by UTC-aligned resampling of the smallest loaded one; missing lower timeframes are reported, never faked.</p>
+  </div>
+  <div class="panel">
+    <div class="panel-title">Timeframe availability <span class="muted">(from the per-timeframe cache + current Market tab dataset)</span></div>
+    <div id="mtfAvailability" class="mtf-availability"><div class="muted">Not checked yet — click “Check cached timeframes”.</div></div>
+    <div class="research-controls" style="margin-top:12px">
+      <button id="btnMtfCheck" class="btn">Check cached timeframes</button>
+      <button id="btnMtfRun" class="btn btn-primary big">Run multi-timeframe research</button>
+      <div id="mtfProgress" class="progress hidden" style="flex-basis:100%"><div id="mtfProgressBar" class="progress-bar"></div><div id="mtfProgressText" class="progress-text">Working…</div></div>
+    </div>
+    <p class="muted" style="margin-top:8px">Uses the same fee &amp; slippage inputs as the Research tab. Expect roughly the runtime of five research runs (one per signal timeframe) plus the context evaluation — tens of seconds to a few minutes in-browser depending on dataset size. Nothing is uploaded; everything runs locally.</p>
+    <p id="mtfSyntheticWarn" class="warn-text hidden" style="margin-top:6px">⚠️ One or more timeframes are SYNTHETIC demo data — results will be pipeline verification, not market evidence.</p>
+  </div>
+
+  <div id="mtfResults" class="hidden">
+    <div id="mtfSummary" class="research-summary"></div>
+    <div class="panel" style="margin-top:14px">
+      <div class="panel-title">Baseline vs multi-timeframe context (out-of-sample test)</div>
+      <div class="table-wrap"><table id="mtfComparisonTable" class="table"></table></div>
+    </div>
+    <div class="panel" style="margin-top:14px">
+      <div class="panel-title">Downloads — the nine <code>mtf_ema20_*</code> artifacts</div>
+      <p class="muted" style="margin:4px 0 10px">Static files generated entirely from this run. Counts, verdicts and expectancies are computed from your cached candles — nothing is estimated or hand-written.</p>
+      <div id="mtfExportGrid" class="export-grid"></div>
+    </div>
+  </div>
 </section>
 
 <!-- ══════════ TAB: METHODOLOGY ══════════ -->

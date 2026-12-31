@@ -70,9 +70,11 @@ export function simulateOutcome(candles, signalIndex, params = {}) {
   if (!(risk > 0)) return null; // stop >= entry: invalid per definition (e.g., signal opened equal to its low) -> excluded
 
   const targets = [1, 2, 3, 4, 5].map(k => entry + k * risk);
+  const targetHalf = entry + 1.5 * risk; // additive Phase-2 field — never alters the 1R..5R arrays
   const end = Math.min(candles.length - 1, i + 1 + maxBars - 1);
 
   const targetTouch = [null, null, null, null, null];
+  let targetHalfTouch = null;
   let stopTouch = null;
   let exitBar = null;
   let mfe = 0, mae = 0;
@@ -91,10 +93,24 @@ export function simulateOutcome(candles, signalIndex, params = {}) {
         targetTouch[k] = j;
       }
     }
+    if (targetHalfTouch === null && bar.h >= targetHalf) targetHalfTouch = j;
     if (hitStop && stopTouch === null) stopTouch = j;
     if (stopTouch !== null || targetTouch[4] !== null) { exitBar = j; break; }
   }
   if (exitBar === null) exitBar = end;
+
+  // Resolve the 1.5R target independently (additive; does NOT enter the 1R..5R arrays)
+  let resolutionHalf;
+  {
+    const tj = targetHalfTouch, sj = stopTouch;
+    if (tj === null && sj === null) resolutionHalf = 'open';
+    else if (tj !== null && sj === null) resolutionHalf = 'win';
+    else if (tj === null && sj !== null) resolutionHalf = 'loss';
+    else if (tj < sj) resolutionHalf = 'win';
+    else if (tj > sj) resolutionHalf = 'loss';
+    else resolutionHalf = 'ambiguous';
+  }
+  const barsToHalfTarget = targetHalfTouch === null ? null : targetHalfTouch - i;
 
   // Resolve each target independently
   const resolution = [];
@@ -126,6 +142,8 @@ export function simulateOutcome(candles, signalIndex, params = {}) {
     ambiguousCount: resolution.filter(r => r === 'ambiguous').length,
     mfe, mae,
     mfeR: mfe / risk, maeR: mae / risk,
+    resolutionHalf, targetHalfTouch, barsToHalfTarget,
+    netRWinHalf: 1.5 - ((entry + targetHalf) * costPerSide) / risk,
     barsToStop: barsTo(stopTouch),
     barsToTarget: targetTouch.map(barsTo),
     netRWin: [1, 2, 3, 4, 5].map(k => k - costWin(k - 1)),

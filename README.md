@@ -88,6 +88,12 @@ Then open **http://localhost:8080**. To rebuild the standalone single-file build
 
 Datasets and analysis summaries cache in your browser (IndexedDB) and can be resumed or cleared anytime. Nothing is uploaded anywhere except requests to Binance's public API (initiated by your machine).
 
+### Multi-Timeframe EMA20 Context Discovery (Phase 2)
+
+New **MTF Study** tab (and `tools/mtf_export.js` for headless use) answers: does a BASE reclaim on one timeframe behave differently depending on the EMA20 position/direction/structure of the *other* timeframes? Per signal timeframe (15m/30m/1H/4H/1D) it tests every realistic context — single timeframes, all pairs/triples/quads, price-position × EMA20-slope mixes — under the **locked baseline** (same entry/stop/targets/fees/slippage), with no lookahead (a partner candle is used only if complete at the signal close), chronological 60/20/20 splits, and Benjamini–Hochberg FDR per timeframe. Outputs nine separate artifacts (`mtf_ema20_summary.json`, `all_combinations.csv`, `best_rules.csv`, `weak_rules.csv`, `timeframe_comparison.csv`, `regime_analysis.csv`, `signals_winners.csv`, `signals_losers.csv`, `research_report.md`). The module is additive — it never modifies the baseline engine or its reports. If a validated, fee-beating MTF rule cannot be found, the report says so explicitly; synthetic or missing data is always labelled, never silently substituted.
+
+Headless: `node tools/mtf_export.js --data <dir-of-Binance-monthly-CSVs> --out mtf_out` writes the nine files without a browser.
+
 ### Export everything
 
 - **Exports tab → Research report (ALL timeframes, EVERYTHING → PDF)**: one print-ready A4 document — master cross-timeframe table, then per TF: outcome matrices for every variation × accounting × sample, 1R–5R win/loss/ambiguous/open counts, expectancy tables, per-year/per-regime for all variations, FDR findings summary, plus complete appendices (every tested feature × outcome family × variation; BASE walk-forward per-feature per fold). Print dialog → *Save as PDF*. Note: signal-level rows are the CSVs (`signals_all.csv` etc.), and train/validation expectancy is not computed by the engine (shown as —).
@@ -97,9 +103,10 @@ Datasets and analysis summaries cache in your browser (IndexedDB) and can be res
 ### Verify the math
 
 ```bat
-npm test     # engine unit tests (indicators, signals, outcomes, research determinism, exports, archive downloader)
-npm run smoke # DOM-level checks (jsdom): boot → dataset → research → signals → exports → timeframe switching
+npm test     # engine unit tests (indicators, signals, outcomes, research determinism, exports, archive downloader, MTF)
+npm run smoke # DOM-level checks (jsdom): boot → dataset → research → MTF tab → exports → timeframe switching
 npm run serve # same as python -m http.server 8080
+node tools/mtf_export.js --help   # headless MTF research → the nine mtf_ema20_* files
 ```
 
 ---
@@ -117,9 +124,11 @@ js/engine/              # pure logic — runs in browser AND Node (no DOM access
   research.js           #   chronological split, FDR discovery, walk-forward, kNN similar setups
   scoring.js            #   transparent evidence-based score (50 + Σ validated uplifts × weights)
   exports.js            #   CSV exporters
+  mtf.js                #   Phase-2 MTF EMA20 context engine (locked baseline reused untouched)
+  mtf-outputs.js        #   the nine mtf_ema20_* artifacts (JSON/CSV/Markdown)
   synthetic.js          #   seeded synthetic demo data (labeled synthetic)
-js/app/                 # browser layer: Binance fetch, IndexedDB cache, chart, tabs, scanner
-tools/                  # Node test runner + jsdom smoke test
+js/app/                 # browser layer: Binance fetch, IndexedDB cache, chart, tabs, scanner, MTF UI
+tools/                  # Node test runner + jsdom smoke test + mtf_export.js (headless MTF → 9 files)
 ```
 
 ## Honest limitations (read, don't skip)

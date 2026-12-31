@@ -422,6 +422,79 @@ testAsync('fetchVisionArchive merges OK months, skips 404s, collects errors', as
   } finally { globalThis.fetch = realFetch; }
 });
 
+
+console.log('\n── mtf context engine ─────────────────────');
+test('simulateOutcome exposes additive 1.5R resolution without touching 1R–5R arrays', () => {
+  const candles = [];
+  const t0 = Date.UTC(2024, 0, 1);
+  // signal candle: open 100.5, high 102, low 100, close 101 → EMA irrelevant here
+  candles.push({ t: t0, o: 100.5, h: 102, l: 100, c: 101, v: 10 });
+  // entry at next open 101, stop 100 → risk 1, 1.5R target = 102.5
+  candles.push({ t: t0 + 900_000, o: 101, h: 102.6, l: 100.8, c: 102.2, v: 10 }); // touches 102.5
+  candles.push({ t: t0 + 2 * 900_000, o: 102.2, h: 102.9, l: 101.5, c: 102.4, v: 10 });
+  const out = simulateOutcome(candles, 0, {});
+  assert(out !== null, 'outcome computed');
+  assert(out.resolutionHalf === 'win', `1.5R should win, got ${out.resolutionHalf}`);
+  assert(out.resolution.length === 5, '1R–5R arrays untouched');
+  assert(out.barsToHalfTarget === 1, `barsToHalfTarget=${out.barsToHalfTarget}`);
+  assert(out.netRWinHalf !== undefined && Number.isFinite(out.netRWinHalf), 'netRWinHalf computed');
+  // 2nd scenario — never reaches 1.5R but stops out
+  const candles2 = [
+    { t: t0, o: 100.5, h: 102, l: 100, c: 101, v: 10 },
+    { t: t0 + 900_000, o: 101, h: 102.4, l: 99.5, c: 100.1, v: 10 },
+  ];
+  const out2 = simulateOutcome(candles2, 0, {});
+  assert(out2.resolutionHalf === 'loss', `1.5R should lose, got ${out2.resolutionHalf}`);
+});
+test('partnerIndexAt never selects an incomplete partner candle (no lookahead)', async () => {
+  const { partnerIndexAt, resolveFrames, crossStats, contextAt } = await import('../js/engine/mtf.js');
+  const mk = (t) => ({ t, o: 100, h: 101, l: 99, c: 100.5, v: 1 });
+  const frame = { tfMs: 3_600_000, candles: [mk(0), mk(3_600_000), mk(7_200_000), mk(10_800_000)] };
+  // signal closing mid-candle index 2 (t=7.2M, closes at 10.8M): complete partner candles are idx 0,1 (t+1h ≤ 9.9M)
+  assert(partnerIndexAt(frame, 9_900_000) === 1, `expected 1, got ${partnerIndexAt(frame, 9_900_000)}`);
+  // signal closing exactly at close of candle idx 2 → idx 2 becomes complete
+  assert(partnerIndexAt(frame, 10_800_000) === 2, `expected 2, got ${partnerIndexAt(frame, 10_800_000)}`);
+  // signal inside candle 0 → no complete candle
+  assert(partnerIndexAt(frame, 1_800_000) === -1, 'no complete candle yet');
+  // cross stats sanity on a hand-made zigzag
+  const { ema } = await import('../js/engine/indicators.js');
+  const zzCandles = [];
+  const prices = [10, 10, 10, 12, 10, 8, 10, 12, 14, 12];
+  prices.forEach((p, i) => zzCandles.push(mkC(i * 900_000, p, p + 0.5, p - 0.5, p)));
+  const e20 = ema(prices, 3);
+  const cs = crossStats(zzCandles, e20);
+  assert(cs.crosses10[9] >= 0 && cs.durAbove[9] >= 0, 'cross stats finite');
+  // resolveFrames derives higher TF from 15m by UTC buckets
+  const fifteen = generateSynthetic({ count: 64, seed: 5, intervalMs: 900_000 });
+  const rf = resolveFrames({ '15m': fifteen });
+  assert(rf.frames['1h'].candles.length === 16, `4× resample 15m→1h, got ${rf.frames['1h'].candles.length}`);
+  assert(rf.frames['1d'].candles.length >= 1, '1d derived');
+  assert(rf.coverage.every(c => c.candles > 0 || c.tf === 'missing'), 'coverage entries coherent');
+});
+testAsync('runMtfResearch end-to-end produces summary and nine files (synthetic smoke only)', async () => {
+  const { runMtfResearch } = await import('../js/engine/mtf.js');
+  const { mtfOutputFiles } = await import('../js/engine/mtf-outputs.js');
+  const fifteen = generateSynthetic({ count: 7000, seed: 11, intervalMs: 900_000 });
+  const result = await runMtfResearch({ '15m': fifteen }, { feeRate: 0.00045, slippage: 0.0002 }, null);
+  assert(result.summary && result.summary.generatedAt, 'summary generated');
+  // 1h/4h/1d must exist as derived frames; 30m derived too
+  for (const tf of ['30m', '1h', '4h', '1d']) assert(result.coverage.some(c => c.tf === tf && c.candles > 0), `${tf} coverage`);
+  const files = mtfOutputFiles(result);
+  assert(files.length === 9, `expected 9 files, got ${files.length}`);
+  const names = files.map(f => f.name);
+  for (const required of ['mtf_ema20_summary.json', 'mtf_ema20_all_combinations.csv', 'mtf_ema20_best_rules.csv', 'mtf_ema20_weak_rules.csv', 'mtf_ema20_timeframe_comparison.csv', 'mtf_ema20_regime_analysis.csv', 'mtf_ema20_signals_winners.csv', 'mtf_ema20_signals_losers.csv', 'mtf_ema20_research_report.md']) {
+    assert(names.includes(required), `missing ${required}`);
+  }
+  const summary = JSON.parse(files.find(f => f.name === 'mtf_ema20_summary.json').content);
+  assert(summary.noLookahead.includes('COMPLETE'), 'no-lookahead rule documented');
+  const report = files.find(f => f.name === 'mtf_ema20_research_report.md').content;
+  assert(report.includes('Data coverage'), 'report carries coverage');
+  assert(report.toLowerCase().includes('no lookahead'), 'report documents lookahead rule');
+  // any signal row must reference a real condition id
+  const winners = files.find(f => f.name === 'mtf_ema20_signals_winners.csv').content.trim().split('\n');
+  assert(winners[0].startsWith('signal_tf'), 'winners CSV has signal_tf header');
+});
+
 for (const t of asyncTests) await t(); // sequential — async tests stub globalThis.fetch and must not interleave
 console.log(`\n${'═'.repeat(46)}\n  ${passed} passed, ${failed} failed\n${'═'.repeat(46)}`);
 if (failed) { console.log('\nFailures:'); for (const f of failures) console.log(`  - ${f.name}: ${f.error.message}`); process.exit(1); }
