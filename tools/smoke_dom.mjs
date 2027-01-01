@@ -216,6 +216,31 @@ try {
   check('download click does not throw', true);
 } catch (e) { check('mtf study tab', false, e.message); }
 
+console.log('\n── discovery protocol tab ───────────────────');
+try {
+  window.document.querySelector('[data-tab="discovery"]').click();
+  await flush(150);
+  check('discovery tab switched', window.document.querySelector('#tab-discovery')?.classList.contains('active'));
+  window.document.querySelector('#btnDiscoveryCheck').click();
+  await flush(300);
+  const cells = window.document.querySelectorAll('#discoveryAvailability .mtf-tf-cell');
+  check('availability grid renders all five timeframes', cells.length === 5, `${cells.length} cells`);
+  const countLabel = window.document.querySelector('#discoveryHoldoutCount')?.textContent ?? '';
+  check('sealed holdout counter rendered (starts unopened)', /never unlocked|unlock\(s\)/.test(countLabel), countLabel.trim());
+  window.document.querySelector('#btnDiscoveryRun').click();
+  let dWaited = 0;
+  while (dWaited < 240_000 && window.document.querySelector('#discoveryResults.hidden')) { await sleep(300); dWaited += 300; }
+  await flush(200);
+  check('discovery completes (long + short) on the loaded dataset', !window.document.querySelector('#discoveryResults.hidden'), `${(dWaited / 1000).toFixed(1)}s`);
+  const btns = window.document.querySelectorAll('#discoveryExportGrid [data-discovery-file]');
+  check('six discovery_* downloads rendered', btns.length === 6, `${btns.length} buttons`);
+  check('candidates panel rendered (gates empty or populated)', !!window.document.querySelector('#discoveryCandidatesWrap .table, #discoveryCandidatesWrap .discovery-none'));
+  check('synthetic provenance warning surfaced', !window.document.querySelector('#discoverySyntheticWarn.hidden'));
+  // sealed holdout MUST stay sealed in smoke — never click the unlock button here
+  const sealedBtn = window.document.querySelector('#btnDiscoverySealed');
+  check('sealed-holdout unlock button present (not clicked — holdout stays sealed)', !!sealedBtn);
+} catch (e) { check('discovery protocol tab', false, e.message); }
+
 console.log('\n── scanner tab ──────────────────────────────');
 try {
   window.document.querySelector('[data-tab="scanner"]').click();

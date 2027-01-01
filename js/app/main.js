@@ -13,6 +13,7 @@ import { CandleChart } from './chart.js';
 import { renderSignalsTable, openSignalDrawer, closeSignalDrawer, exportCurrentSignalsView, currentFeeSlip } from './signals-ui.js';
 import { runResearchFlow, renderVariation, renderBacktest, renderExports, renderResearchSummary, toast } from './research-ui.js';
 import { initMtfTab } from './mtf-ui.js';
+import { initDiscoveryTab } from './discovery-ui.js';
 
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => [...document.querySelectorAll(sel)];
@@ -35,6 +36,7 @@ window.addEventListener('DOMContentLoaded', boot);
 async function boot() {
   wireTabs();
   initMtfTab();
+  initDiscoveryTab();
   wireClock();
   wireDatasetControls();
   wireChartToolbar();

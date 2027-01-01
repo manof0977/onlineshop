@@ -21,8 +21,8 @@ function downloadBlob(name, content, mime) {
 }
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 
-export async function checkCachedTimeframes() {
-  const wrap = $('#mtfAvailability');
+export async function checkCachedTimeframes(targetSelector = '#mtfAvailability') {
+  const wrap = $(targetSelector);
   wrap.innerHTML = TIMEFRAMES.map(tf => `<div class="mtf-tf-cell" data-tf="${tf}"><b>${TF_DISPLAY[tf]}</b><span class="muted">checking…</span></div>`).join('');
   const found = {};
   for (const tf of TIMEFRAMES) {

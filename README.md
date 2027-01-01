@@ -94,6 +94,14 @@ New **MTF Study** tab (and `tools/mtf_export.js` for headless use) answers: does
 
 Headless: `node tools/mtf_export.js --data <dir-of-Binance-monthly-CSVs> --out mtf_out` writes the nine files without a browser.
 
+### Reclaim Discovery Protocol (Phase 3)
+
+New **Discovery** tab (and `tools/discovery_export.js` for headless use) answers the actual research question — *under what conditions does the reclaim concept behave, long or short, after costs?* — instead of rescuing the long setup. Both sides are tested symmetrically with identical locked accounting: LONG = locked BASE reclaim (open ≤ EMA20 < close); SHORT = pre-registered mirror (open ≥ EMA20 > close, stop = signal high). The most recent 15% of candles per timeframe (configurable) is **sealed away from all estimation**; discovery runs on the earlier window only, and the sealed tail is consumed solely by an explicit single-shot **Danger-Zone unlock** (stamped, counted, irrevocable).
+
+Selection is gated, never ranked by train performance: train FDR q<0.05 → validation same-sign replication → net-of-cost positive expectancy in discovery-test → (for regime-pocket rules) cell-level FDR q<0.05 within the condition×regime family. Outputs six `discovery_*` artifacts (`summary.json`, `all_conditions.csv` — the full search published, `regime_pockets.csv`, `candidates.csv`, `avoid_list.csv`, `research_report.md`). If nothing passes, the report says so — that is the finding.
+
+Headless: `node tools/discovery_export.js --data <dir-of-Binance-monthly-CSVs> --out discovery_out` — add `--sealed --i-understand-this-burns-the-holdout` for the single-shot unlock (refuses to run sealed validation without that explicit flag).
+
 ### Export everything
 
 - **Exports tab → Research report (ALL timeframes, EVERYTHING → PDF)**: one print-ready A4 document — master cross-timeframe table, then per TF: outcome matrices for every variation × accounting × sample, 1R–5R win/loss/ambiguous/open counts, expectancy tables, per-year/per-regime for all variations, FDR findings summary, plus complete appendices (every tested feature × outcome family × variation; BASE walk-forward per-feature per fold). Print dialog → *Save as PDF*. Note: signal-level rows are the CSVs (`signals_all.csv` etc.), and train/validation expectancy is not computed by the engine (shown as —).
@@ -103,10 +111,11 @@ Headless: `node tools/mtf_export.js --data <dir-of-Binance-monthly-CSVs> --out m
 ### Verify the math
 
 ```bat
-npm test     # engine unit tests (indicators, signals, outcomes, research determinism, exports, archive downloader, MTF)
-npm run smoke # DOM-level checks (jsdom): boot → dataset → research → MTF tab → exports → timeframe switching
+npm test     # engine unit tests (indicators, signals, outcomes, research, exports, MTF, Discovery protocol)
+npm run smoke # DOM-level checks (jsdom): boot → dataset → research → MTF tab → Discovery tab → exports
 npm run serve # same as python -m http.server 8080
-node tools/mtf_export.js --help   # headless MTF research → the nine mtf_ema20_* files
+node tools/mtf_export.js --help       # headless MTF research → the nine mtf_ema20_* files
+node tools/discovery_export.js --help # headless Discovery → six discovery_* files (+ sealed unlock)
 ```
 
 ---
@@ -126,9 +135,11 @@ js/engine/              # pure logic — runs in browser AND Node (no DOM access
   exports.js            #   CSV exporters
   mtf.js                #   Phase-2 MTF EMA20 context engine (locked baseline reused untouched)
   mtf-outputs.js        #   the nine mtf_ema20_* artifacts (JSON/CSV/Markdown)
+  discovery.js          #   Phase-3 Discovery protocol (sealed holdout, long+short, gated FDR pockets)
+  discovery-outputs.js  #   the six discovery_* artifacts + sealed-unlock audit stamp
   synthetic.js          #   seeded synthetic demo data (labeled synthetic)
-js/app/                 # browser layer: Binance fetch, IndexedDB cache, chart, tabs, scanner, MTF UI
-tools/                  # Node test runner + jsdom smoke test + mtf_export.js (headless MTF → 9 files)
+js/app/                 # browser layer: Binance fetch, IndexedDB cache, chart, tabs, scanner, MTF + Discovery UI
+tools/                  # Node test runner + jsdom smoke test + headless exports (mtf_export.js, discovery_export.js)
 ```
 
 ## Honest limitations (read, don't skip)

@@ -380,3 +380,11 @@ button { font-family: inherit; }
 .mtf-tf-cell span { font-size: 10.5px; line-height: 1.4; word-break: break-word; }
 .ok-text { color: #2ebd85; font-size: 12px; }
 .hidden { display: none !important; }
+
+/* Discovery tab */
+.danger-zone { border: 1px solid #f6465d66; }
+.btn-danger { border-color: #f6465d; color: #ffb3bd; background: #f6465d14; }
+.btn-danger:hover { background: #f6465d26; }
+.btn-danger:disabled { opacity: .45; cursor: not-allowed; }
+.discovery-none { border: 1px solid var(--border-soft); }
+.discovery-sealed { border: 1px solid #f0b90b88; }

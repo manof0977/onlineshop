@@ -78,6 +78,10 @@
     <svg viewBox="0 0 24 24"><path d="M4 18h4M4 12h4M4 6h4"/><path d="M10 18h10M10 12h10M10 6h10"/><path d="M12 9l2.5 2.5L19 7"/></svg>
     <span>MTF Study</span>
   </button>
+  <button class="nav-btn" data-tab="discovery" title="Discovery protocol — find where the reclaim works, long or short">
+    <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/><path d="M11 8v6M8 11h6"/></svg>
+    <span>Discovery</span>
+  </button>
   <button class="nav-btn" data-tab="methodology" title="How this works — read me">
     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r="0.6" fill="currentColor"/></svg>
     <span>Method</span>
@@ -401,6 +405,42 @@
       <div class="panel-title">Downloads — the nine <code>mtf_ema20_*</code> artifacts</div>
       <p class="muted" style="margin:4px 0 10px">Static files generated entirely from this run. Counts, verdicts and expectancies are computed from your cached candles — nothing is estimated or hand-written.</p>
       <div id="mtfExportGrid" class="export-grid"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════ TAB: DISCOVERY ══════════ -->
+<section id="tab-discovery" class="tab">
+  <div class="tab-head">
+    <h1>Discovery Protocol — where does the reclaim actually work?</h1>
+    <p class="muted">Not “how do we force the long setup to win” — “under what conditions does the EMA20 reclaim concept behave, <em>long or short</em>, after real costs?” The most recent candles of each timeframe are <strong>sealed away from all estimation</strong>. Discovery runs on the rest; the sealed tail is consumed only by the single-shot Danger-Zone unlock at the bottom. Locked rules, fees and accounting are identical to the rest of the terminal. Bullish alignment is not assumed; nothing is ranked by train performance.</p>
+  </div>
+  <div class="panel">
+    <div class="panel-title">Timeframe availability <span class="muted">(same cache as the Market tab)</span></div>
+    <div id="discoveryAvailability" class="mtf-availability"><div class="muted">Not checked yet — click “Check cached timeframes”.</div></div>
+    <div class="research-controls" style="margin-top:12px">
+      <label class="field"><span>Sealed holdout (% of newest candles)</span><input id="inpSealedPct" class="input" type="number" step="5" min="5" max="40" value="15" /></label>
+      <button id="btnDiscoveryCheck" class="btn">Check cached timeframes</button>
+      <button id="btnDiscoveryRun" class="btn btn-primary big">Run discovery (long + short)</button>
+      <div id="discoveryProgress" class="progress hidden" style="flex-basis:100%"><div id="discoveryProgressBar" class="progress-bar"></div><div id="discoveryProgressText" class="progress-text">Working…</div></div>
+    </div>
+    <p class="muted" style="margin-top:8px">Runs the locked LONG reclaim and its pre-registered SHORT mirror side by side, with FDR-corrected conditions, regime pockets, and strict gates (train FDR q&lt;0.05, replication in validation, net-of-cost positive expectancy in the discovery-test bucket). Expect two research runs plus evaluation — comparable runtime to the MTF tab.</p>
+    <p id="discoverySyntheticWarn" class="warn-text hidden" style="margin-top:6px">⚠️ One or more timeframes are SYNTHETIC demo data — results are pipeline verification, not market evidence.</p>
+  </div>
+
+  <div id="discoveryResults" class="hidden">
+    <div id="discoverySummary" class="research-summary"></div>
+    <div id="discoveryCandidatesWrap" style="margin-top:14px"></div>
+    <div class="panel" style="margin-top:14px">
+      <div class="panel-title">Downloads — the six discovery_* artifacts</div>
+      <p class="muted" style="margin:4px 0 10px">Every condition published, failures included. If candidates exist, treat them as frozen inputs for the sealed-holdout unlock below — never as trade rules yet.</p>
+      <div id="discoveryExportGrid" class="export-grid"></div>
+    </div>
+    <div class="panel danger-zone" style="margin-top:14px">
+      <div class="panel-title">Danger zone — single-shot sealed-holdout unlock</div>
+      <p class="muted">Unlocks the sealed tail (the most recent candles, excluded from everything above) and evaluates ONLY the frozen candidate set once. Stamped and counted, irreversibly: <b id="discoveryHoldoutCount">never unlocked</b>. <span id="discoverySealedText" class="muted"></span></p>
+      <button id="btnDiscoverySealed" class="btn btn-danger" disabled>Unlock sealed holdout (consumes it)</button>
+      <div id="discoverySealedResult" class="hidden" style="margin-top:12px"></div>
     </div>
   </div>
 </section>

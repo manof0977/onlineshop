@@ -495,6 +495,78 @@ testAsync('runMtfResearch end-to-end produces summary and nine files (synthetic 
   assert(winners[0].startsWith('signal_tf'), 'winners CSV has signal_tf header');
 });
 
+console.log('\n── discovery protocol ─────────────────────');
+test('simulateShortOutcome mirrors the long simulator (windows + resolution)', async () => {
+  const { simulateShortOutcome } = await import('../js/engine/discovery.js');
+  const t0 = Date.UTC(2024, 0, 1);
+  const candles = [
+    { t: t0, o: 101, h: 101.2, l: 99.8, c: 100.2, v: 10 },          // signal: open ≥ EMA20, close < EMA20
+    { t: t0 + 900_000, o: 100, h: 100.4, l: 99.3, c: 99.6, v: 10 }, // entry @100, stop @101.2 → risk 1.2
+    { t: t0 + 2 * 900_000, o: 99.6, h: 99.9, l: 98.6, c: 98.9, v: 10 }, // target1 = 98.8? compute: 1R=98.8; low 98.6 ≤ 98.8 → win
+  ];
+  const out = simulateShortOutcome(candles, 0, { feeRate: 0.00045, slippage: 0.0002 });
+  assert(out !== null, 'short outcome built');
+  const risk = out.risk;
+  assertClose(risk, 1.2, 1e-9, 'risk = stop − entry');
+  assert(out.targets[0] < out.entry, 'short targets are BELOW entry');
+  assert(out.resolution[0] === 'win', `target1 should win, got ${out.resolution[0]}`);
+  assert(out.resolution.length === 5, '1R–5R array shape preserved');
+  assert(Number.isFinite(out.netRWin[0]) && Number.isFinite(out.netRLoss), 'net R computed');
+  // stop-out scenario
+  const candles2 = [
+    { t: t0, o: 101, h: 101.2, l: 100.1, c: 100.3, v: 10 },
+    { t: t0 + 900_000, o: 100, h: 102.0, l: 99.7, c: 101.6, v: 10 }, // high ≥ stop → stopped
+  ];
+  const out2 = simulateShortOutcome(candles2, 0, {});
+  assert(out2.resolution[0] === 'loss', `should stop out, got ${out2.resolution[0]}`);
+  assert(out2.barsToStop === 1, `barsToStop=${out2.barsToStop}`);
+});
+test('findShortSignals detects only mirrored-reclaim candles', async () => {
+  const { findShortSignals } = await import('../js/engine/discovery.js');
+  const candles = generateSynthetic({ count: 800, seed: 23, intervalMs: 900_000 });
+  const { computeIndicators } = await import('../js/engine/indicators.js');
+  const ind = computeIndicators(candles);
+  const dets = findShortSignals(candles, ind, { minIndex: 200 });
+  for (const d of dets.slice(0, 40)) {
+    const c = candles[d.index];
+    assert(c.o >= ind.ema20[d.index], 'short signal requires open ≥ EMA20');
+    assert(c.c < ind.ema20[d.index], 'short signal requires close < EMA20');
+  }
+  assert(dets.some(d => d.hasEntry), 'at least one detection has an entry bar');
+  assert(dets.every(d => typeof d.hasEntry === 'boolean'), 'hasEntry is always boolean');
+  assert(dets.every(d => d.hasEntry || d.index === candles.length - 1), 'only the final candle may lack an entry bar');
+});
+test('sealedHoldoutIndex seals exactly the newest fraction', async () => {
+  const { sealedHoldoutIndex } = await import('../js/engine/discovery.js');
+  const { sealedCount, sealedStartIdx } = sealedHoldoutIndex(1000, 0.15);
+  assert(sealedCount === 150 && sealedStartIdx === 850, `sealedCount=${sealedCount} start=${sealedStartIdx}`);
+  const zero = sealedHoldoutIndex(100, 0);
+  assert(zero.sealedCount === 0 && zero.sealedStartIdx === 100, 'zero fraction seals nothing');
+});
+testAsync('runDiscovery + runSealedValidation end-to-end (synthetic smoke only)', async () => {
+  const { runDiscovery, runSealedValidation, sealedHoldoutIndex } = await import('../js/engine/discovery.js');
+  const { discoveryOutputFiles, discoverySealedFiles } = await import('../js/engine/discovery-outputs.js');
+  const fifteen = generateSynthetic({ count: 5000, seed: 77, intervalMs: 900_000 });
+  const result = await runDiscovery({ '15m': fifteen }, { feeRate: 0.00045, slippage: 0.0002, sealedFraction: 0.15, holdoutOpens: 0 }, null);
+  assert(result.summary?.protocol?.sealedFraction === 0.15, 'sealed fraction recorded');
+  assert(result.summary.holdoutOpens === 0, 'holdout untouched in discovery');
+  const spec = result.summary.protocol.sealedSpec['15m'];
+  assert(spec && spec.sealedCandles >= 700, `sealed candles ≥700, got ${spec?.sealedCandles}`);
+  const files = discoveryOutputFiles(result);
+  const names = files.map(f => f.name);
+  for (const req of ['discovery_summary.json', 'discovery_all_conditions.csv', 'discovery_regime_pockets.csv', 'discovery_candidates.csv', 'discovery_avoid_list.csv', 'discovery_research_report.md']) {
+    assert(names.includes(req), `missing ${req}`);
+  }
+  const report = files.find(f => f.name === 'discovery_research_report.md').content;
+  assert(/sealed/i.test(report) && /long/i.test(report) && /short/i.test(report), 'report covers sealed + both sides');
+  assert(report.includes('Discovery is not validation'), 'report carries the disclaimer');
+  const sealed = await runSealedValidation({ '15m': fifteen }, result.candidates, { sealedFraction: 0.15 });
+  assert(Array.isArray(sealed.results) && sealed.results.some(r => String(r.id).startsWith('__baseline')), 'sealed validation emits per-side sealed baselines');
+  assert(sealed.warning.includes('burns the holdout') || sealed.warning.includes('invalidating'), 'sealed stamp carries the burn warning');
+  const sfiles = discoverySealedFiles(sealed);
+  assert(sfiles.every(f => f.name.includes('sealed_holdout_consumed')), 'sealed artifacts carry the consumed-stamp name');
+});
+
 for (const t of asyncTests) await t(); // sequential — async tests stub globalThis.fetch and must not interleave
 console.log(`\n${'═'.repeat(46)}\n  ${passed} passed, ${failed} failed\n${'═'.repeat(46)}`);
 if (failed) { console.log('\nFailures:'); for (const f of failures) console.log(`  - ${f.name}: ${f.error.message}`); process.exit(1); }
